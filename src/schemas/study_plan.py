@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     StringConstraints,
     model_validator,
 )
@@ -36,6 +37,20 @@ StudyPlanVersion = Annotated[
     ),
 ]
 
+DeliveryMode = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=100,
+    ),
+]
+
+CycleCount = Annotated[
+    int,
+    Field(strict=True, ge=1, le=32767),
+]
+
 
 class StudyPlanCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -43,6 +58,8 @@ class StudyPlanCreate(BaseModel):
     program_code: ProgramCode
     program_name: ProgramName
     version: StudyPlanVersion
+    delivery_mode: DeliveryMode
+    cycle_count: CycleCount | None = None
     valid_from: date
     valid_until: date | None = None
 
@@ -61,5 +78,9 @@ class StudyPlanRead(BaseModel):
     program_code: str
     program_name: str
     version: str
+
+    delivery_mode: str | None
+
+    cycle_count: int | None
     valid_from: date
     valid_until: date | None
