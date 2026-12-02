@@ -27,12 +27,26 @@ CourseName = Annotated[
     ),
 ]
 
+CurricularGroup = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=100,
+    ),
+]
+
 NonNegativeDecimal = Annotated[
     Decimal,
     Field(
         ge=0,
         allow_inf_nan=False,
     ),
+]
+
+CycleNumber = Annotated[
+    int,
+    Field(strict=True, ge=1, le=32767),
 ]
 
 
@@ -44,6 +58,8 @@ class StudyPlanCourseCreate(BaseModel):
     name: CourseName
     hours: NonNegativeDecimal | None = None
     credits: NonNegativeDecimal | None = None
+    cycle: CycleNumber | None = None
+    curricular_group: CurricularGroup | None = None
 
 
 class StudyPlanCourseRead(BaseModel):
@@ -55,3 +71,5 @@ class StudyPlanCourseRead(BaseModel):
     name: str
     hours: Decimal | None
     credits: Decimal | None
+    cycle: int | None
+    curricular_group: str | None

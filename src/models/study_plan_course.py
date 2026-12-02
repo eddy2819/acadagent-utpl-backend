@@ -5,6 +5,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Numeric,
+    SmallInteger,
     Text,
     UniqueConstraint,
     Uuid,
@@ -38,6 +39,14 @@ class StudyPlanCourse(Base):
         CheckConstraint(
             "length(trim(name)) > 0",
             name="ck_study_plan_courses_name_not_blank",
+        ),
+        CheckConstraint(
+            "cycle IS NULL OR cycle > 0",
+            name="ck_study_plan_courses_cycle_positive",
+        ),
+        CheckConstraint(
+            "curricular_group IS NULL OR length(trim(curricular_group)) > 0",
+            name="ck_study_plan_courses_group_not_blank",
         ),
     )
 
@@ -73,5 +82,15 @@ class StudyPlanCourse(Base):
 
     credits: Mapped[Decimal | None] = mapped_column(
         Numeric,
+        nullable=True,
+    )
+
+    cycle: Mapped[int | None] = mapped_column(
+        SmallInteger,
+        nullable=True,
+    )
+
+    curricular_group: Mapped[str | None] = mapped_column(
+        Text,
         nullable=True,
     )
