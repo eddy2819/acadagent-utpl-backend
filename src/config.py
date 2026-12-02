@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = Field(default="HS256")
     jwt_access_minutes: int = Field(gt=0, default=30)
 
+    max_pdf_upload_bytes: int = Field(gt=0)
+    max_pdf_pages: int = Field(gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:
