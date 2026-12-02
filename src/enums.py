@@ -27,3 +27,10 @@ class DocumentProcessingStatus(str, Enum):
     EXTRACTED = "extracted"
     INDEXED = "indexed"
     FAILED = "failed"
+
+
+class ProcessingAttemptStatus(str, Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
