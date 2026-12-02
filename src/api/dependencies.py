@@ -50,6 +50,29 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def require_applicant(
+    user: CurrentUser,
+    session: DatabaseSession,
+) -> User:
+    if not user_has_role(
+        session,
+        user,
+        UserRole.STUDENT.value,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Necesitas el rol de estudiante para crear un expediente.",
+        )
+
+    return user
+
+
+ApplicantUser = Annotated[
+    User,
+    Depends(require_applicant),
+]
+
+
 def require_catalog_editor(
     user: CurrentUser,
     session: DatabaseSession,

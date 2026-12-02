@@ -1,19 +1,14 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict
 
 from src.enums import CaseFileStatus
 
-ProcessType = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=100,
-        pattern=r"^[a-z][a-z0-9_]*$",
-    ),
+SupportedProcessType = Literal[
+    "course_equivalency",
+    "proposal_validation",
 ]
 
 
@@ -21,7 +16,7 @@ class CaseFileCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     target_study_plan_id: UUID
-    process_type: ProcessType
+    process_type: SupportedProcessType
 
 
 class CaseFileRead(BaseModel):
