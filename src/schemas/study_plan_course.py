@@ -50,16 +50,19 @@ CycleNumber = Annotated[
 ]
 
 
-class StudyPlanCourseCreate(BaseModel):
+class StudyPlanCourseCreateForPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    study_plan_id: UUID
     code: CourseCode
     name: CourseName
     hours: NonNegativeDecimal | None = None
     credits: NonNegativeDecimal | None = None
     cycle: CycleNumber | None = None
     curricular_group: CurricularGroup | None = None
+
+
+class StudyPlanCourseCreate(StudyPlanCourseCreateForPlan):
+    study_plan_id: UUID
 
 
 class StudyPlanCourseRead(BaseModel):
