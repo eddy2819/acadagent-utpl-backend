@@ -12,15 +12,6 @@ class UserRole(str, Enum):
     FACULTY_REVIEWER = "faculty_reviewer"
 
 
-class CaseFileStatus(str, Enum):
-    RECEIVED = "received"
-    PENDING_INFORMATION = "pending_information"
-    IN_ANALYSIS = "in_analysis"
-    IN_REVIEW = "in_review"
-    RESOLVED = "resolved"
-    COMMUNICATED = "communicated"
-
-
 class DocumentProcessingStatus(str, Enum):
     PENDING = "pending"
     OCR = "ocr"
@@ -34,3 +25,21 @@ class ProcessingAttemptStatus(str, Enum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+
+
+class SubmissionStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    UNDER_REVIEW = "under_review"
+    REQUIRES_CORRECTION = "requires_correction"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+class CaseFileStatus(str, Enum):
+    RECEIVED = "received"
+    PENDING_INFORMATION = "pending_information"
+    IN_ANALYSIS = "in_analysis"
+    IN_REVIEW = "in_review"
+    RESOLVED = "resolved"
+    COMMUNICATED = "communicated"
