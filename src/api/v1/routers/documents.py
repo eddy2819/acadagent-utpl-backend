@@ -12,18 +12,22 @@ from fastapi.responses import Response
 
 from src.api.dependencies import CurrentUser, DatabaseSession
 from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
+from src.config import get_settings
 from src.core.constants import DOCUMENT_TITLE_LENGTH, PDF_MIME_TYPE
 from src.core.exceptions import InvalidDocumentTitleError
 from src.schemas.document import DocumentRead, DocumentType
+from src.schemas.document_extraction import ExtractionRead, IntegrityRead
 from src.schemas.document_version import DocumentVersionRead
 from src.services.documents.service import (
     download_version,
     get_owned_version,
     list_documents,
     list_versions,
+    read_verified_pdf,
     upload_new_document,
     upload_new_version,
 )
+from src.tools.extract_pdf import extract_pdf
 
 routerDocuments = APIRouter(tags=["Documents"])
 
@@ -166,4 +170,35 @@ def download(
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+@routerDocuments.post("/document-versions/{version_id}/verify")
+def verify_document(
+    version_id: UUID, session: DatabaseSession, user: CurrentUser, response: Response
+) -> IntegrityRead:
+    """Lee el PDF desde MinIO y comprueba tamaño y SHA-256 contra PostgreSQL."""
+    version, content = read_verified_pdf(session, user.id, version_id)
+    response.headers["Cache-Control"] = "no-store"
+    return IntegrityRead(
+        version_id=version_id, sha256=version.sha256, size_bytes=len(content)
+    )
+
+
+@routerDocuments.post("/document-versions/{version_id}/extract")
+def extract_document(
+    version_id: UUID, session: DatabaseSession, user: CurrentUser, response: Response
+) -> ExtractionRead:
+    """Vista previa de texto nativo por página. No realiza OCR ni persiste el texto."""
+    version, content = read_verified_pdf(session, user.id, version_id)
+    digest = version.sha256
+    session.close()
+    engine_version, pages = extract_pdf(content, get_settings().max_pdf_pages)
+    response.headers["Cache-Control"] = "no-store"
+    return ExtractionRead(
+        version_id=version_id,
+        sha256=digest,
+        size_bytes=len(content),
+        engine_version=engine_version,
+        pages=pages,
     )

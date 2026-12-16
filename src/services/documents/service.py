@@ -10,6 +10,7 @@ from src.config import get_settings
 from src.core.constants import PDF_MIME_TYPE
 from src.core.exceptions import (
     DocumentAccessError,
+    DocumentIntegrityError,
     StorageUnavailableError,
 )
 from src.core.logging import request_id
@@ -251,11 +252,10 @@ def get_owned_version(
     return version
 
 
-def download_version(
-    session: Session,
-    user_id: UUID,
-    version_id: UUID,
-) -> tuple[bytes, str]:
+def read_verified_pdf(
+    session: Session, user_id: UUID, version_id: UUID
+) -> tuple[DocumentVersion, bytes]:
+    """Recupera la versión del propietario y verifica los bytes antes de usarlos."""
     version = get_owned_version(session, user_id, version_id)
     settings = get_settings()
 
@@ -271,7 +271,16 @@ def download_version(
     )
 
     if sha256(content).hexdigest() != version.sha256:
-        raise StorageUnavailableError("El archivo almacenado no coincide con su hash.")
+        raise DocumentIntegrityError()
 
+    return version, content
+
+
+def download_version(
+    session: Session,
+    user_id: UUID,
+    version_id: UUID,
+) -> tuple[bytes, str]:
+    version, content = read_verified_pdf(session, user_id, version_id)
     filename = f"{version.document_id}-v{version.version_number}.pdf"
     return content, filename

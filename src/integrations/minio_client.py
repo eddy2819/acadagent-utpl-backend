@@ -8,6 +8,7 @@ from urllib3.exceptions import HTTPError
 from src.config import get_settings
 from src.core.constants import PDF_MIME_TYPE
 from src.core.exceptions import (
+    DocumentIntegrityError,
     StorageUnavailableError,
     StoredObjectNotFoundError,
 )
@@ -78,9 +79,7 @@ def get_pdf(
         content = response.read(expected_size + 1)
 
         if len(content) != expected_size:
-            raise StorageUnavailableError(
-                "El tamaño del archivo no coincide con sus metadatos."
-            )
+            raise DocumentIntegrityError()
 
         return content
 

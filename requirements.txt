@@ -12,3 +12,6 @@ PyJWT>=2.10,<3
 email-validator>=2.2,<3
 python-multipart>=0.0.20,<1
 pypdf>=7.1,<8
+
+pycryptodome>=3.20,<5
+docling-parse==7.29.1

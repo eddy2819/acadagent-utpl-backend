@@ -6,6 +6,7 @@ from src.api.v1.routers.case_files import routerCaseFiles
 from src.api.v1.routers.documents import routerDocuments
 from src.api.v1.routers.study_plans import routerStudyPlans
 from src.api.v1.routers.submissions import router as submissions_router
+from src.api.v1.routers.tic import router as tic_router
 
 router = APIRouter()
 router.include_router(health_router)
@@ -14,3 +15,5 @@ router.include_router(routerStudyPlans)
 router.include_router(routerCaseFiles)
 router.include_router(routerDocuments)
 router.include_router(submissions_router)
+
+router.include_router(tic_router)

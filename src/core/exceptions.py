@@ -141,3 +141,8 @@ class AttachmentReferencedError(AppError):
     status_code = 409
     code = "attachment_referenced"
     detail = "El adjunto tiene incidencias registradas y debe conservarse."
+
+
+class DocumentIntegrityError(StorageUnavailableError):
+    code = "document_integrity_failed"
+    detail = "El contenido almacenado no coincide con la versión registrada."
