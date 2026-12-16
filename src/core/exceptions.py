@@ -111,3 +111,33 @@ class StorageUnavailableError(AppError):
 class StoredObjectNotFoundError(StorageUnavailableError):
     code = "stored_object_missing"
     detail = "El archivo registrado no está disponible."
+
+
+class SubmissionNotFoundError(AppError):
+    status_code = 404
+    code = "submission_not_found"
+    detail = "Entrega no encontrada."
+
+
+class DraftExistsError(AppError):
+    status_code = 409
+    code = "submission_draft_exists"
+    detail = "El expediente ya tiene un borrador activo."
+
+
+class SubmissionLockedError(AppError):
+    status_code = 409
+    code = "submission_locked"
+    detail = "Solo se pueden modificar los adjuntos de un borrador."
+
+
+class DocumentAlreadyAttachedError(AppError):
+    status_code = 409
+    code = "document_already_attached"
+    detail = "El borrador ya incluye una versión de ese documento."
+
+
+class AttachmentReferencedError(AppError):
+    status_code = 409
+    code = "attachment_referenced"
+    detail = "El adjunto tiene incidencias registradas y debe conservarse."

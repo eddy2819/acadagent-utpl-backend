@@ -18,6 +18,7 @@ from src.schemas.document import DocumentRead, DocumentType
 from src.schemas.document_version import DocumentVersionRead
 from src.services.documents.service import (
     download_version,
+    get_owned_version,
     list_documents,
     list_versions,
     upload_new_document,
@@ -124,6 +125,16 @@ def read_versions(
     )
 
     return [DocumentVersionRead.model_validate(version) for version in versions]
+
+
+@routerDocuments.get("/document-versions/{version_id}")
+def read_version(
+    version_id: UUID, session: DatabaseSession, user: CurrentUser
+) -> DocumentVersionRead:
+    """Consultar tamaño, hash y estado de una versión sin transferir el PDF."""
+    return DocumentVersionRead.model_validate(
+        get_owned_version(session, user.id, version_id)
+    )
 
 
 @routerDocuments.get(

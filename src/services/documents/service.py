@@ -12,13 +12,16 @@ from src.core.exceptions import (
     DocumentAccessError,
     StorageUnavailableError,
 )
+from src.core.logging import request_id
 from src.db.transactions import write_transaction
 from src.enums import DocumentProcessingStatus
 from src.integrations.minio_client import get_pdf, put_pdf
+from src.models.audit_event import AuditEvent
 from src.models.case_file import CaseFile
 from src.models.document import Document
 from src.models.document_version import DocumentVersion
 from src.services.case_files.service import find_own_case_file
+from src.services.submissions.service import link_version
 from src.tools.validate_document import read_and_validate_pdf
 
 logger = logging.getLogger(__name__)
@@ -71,6 +74,7 @@ def _upload(
     *,
     new_document: Document | None = None,
     document_id: UUID | None = None,
+    submission_id: UUID | None = None,
 ) -> DocumentVersion:
     settings = get_settings()
     version_id = uuid4()
@@ -133,6 +137,20 @@ def _upload(
                 processing_status=DocumentProcessingStatus.PENDING,
             )
             session.add(version)
+            session.add(
+                AuditEvent(
+                    actor_id=user_id,
+                    action="document.uploaded",
+                    entity_type="document_version",
+                    entity_id=version_id,
+                    request_id=request_id.get(),
+                    details={"case_file_id": str(case_id)},
+                )
+            )
+            if submission_id is not None:
+                # La vinculación se revierte junto con la versión si falla la transacción.
+                session.flush()
+                link_version(session, user_id, submission_id, version_id)
     except Exception:
         if attempted:
             # El resultado del COMMIT puede ser incierto. Conciliar antes de borrar.
@@ -151,11 +169,15 @@ def upload_new_document(
     document_type: str,
     title: str,
     stream: BinaryIO,
+    *,
+    submission_id: UUID | None = None,
 ) -> DocumentVersion:
     document = Document(
         id=uuid4(), case_file_id=case_file_id, document_type=document_type, title=title
     )
-    return _upload(session, user_id, stream, new_document=document)
+    return _upload(
+        session, user_id, stream, new_document=document, submission_id=submission_id
+    )
 
 
 def upload_new_version(
@@ -204,11 +226,9 @@ def list_versions(
     )
 
 
-def download_version(
-    session: Session,
-    user_id: UUID,
-    version_id: UUID,
-) -> tuple[bytes, str]:
+def get_owned_version(
+    session: Session, user_id: UUID, version_id: UUID
+) -> DocumentVersion:
     version = session.scalar(
         select(DocumentVersion)
         .join(
@@ -228,11 +248,20 @@ def download_version(
     if version is None:
         raise DocumentAccessError()
 
+    return version
+
+
+def download_version(
+    session: Session,
+    user_id: UUID,
+    version_id: UUID,
+) -> tuple[bytes, str]:
+    version = get_owned_version(session, user_id, version_id)
     settings = get_settings()
 
     if version.size_bytes > settings.max_pdf_upload_bytes:
         raise StorageUnavailableError(
-            "El archivo supera el límite de descarga de esta demo."
+            "El archivo supera el límite de descarga configurado."
         )
 
     content = get_pdf(
