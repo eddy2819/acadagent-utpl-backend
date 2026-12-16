@@ -43,3 +43,36 @@ class CaseFileStatus(str, Enum):
     IN_REVIEW = "in_review"
     RESOLVED = "resolved"
     COMMUNICATED = "communicated"
+
+
+class TicCallStatus(str, Enum):
+    DRAFT = "draft"
+    OPEN = "open"
+    CLOSED = "closed"
+    CANCELLED = "cancelled"
+
+
+class TicProfileStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    SUPERSEDED = "superseded"
+
+
+class ProfileDomainUsage(str, Enum):
+    PREVIOUS_EXPERIENCE = "previous_experience"
+    PROPOSAL_INTEREST = "proposal_interest"
+
+
+class CourseDomainSource(str, Enum):
+    MANUAL = "manual"
+    INSTITUTIONAL = "institutional"
+    AUTOMATIC = "automatic"
+
+
+class SurveyQuestionType(str, Enum):
+    TEXT = "text"
+    LONG_TEXT = "long_text"
+    BOOLEAN = "boolean"
+    INTEGER = "integer"
+    SINGLE_SELECT = "single_select"
+    MULTI_SELECT = "multi_select"
