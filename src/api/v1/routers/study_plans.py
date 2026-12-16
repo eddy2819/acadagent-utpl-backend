@@ -1,23 +1,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 
 from src.api.dependencies import (
     CatalogEditor,
     CurrentUser,
     DatabaseSession,
 )
+from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
 from src.schemas.study_plan import StudyPlanCreate, StudyPlanRead
 from src.schemas.study_plan_course import (
     StudyPlanCourseCreateForPlan,
     StudyPlanCourseRead,
 )
 from src.services.academic_catalog.service import (
-    DuplicateCourseError,
-    DuplicateStudyPlanError,
-    InvalidCourseCycleError,
-    StudyPlanNotFoundError,
     create_study_plan,
     create_study_plan_course,
     get_study_plan,
@@ -30,19 +27,10 @@ routerStudyPlans = APIRouter(
     tags=["Academic catalog"],
 )
 
-Offset = Annotated[int, Query(ge=0)]
-Limit = Annotated[int, Query(ge=1, le=100)]
 ProgramCodeFilter = Annotated[
     str | None,
     Query(min_length=1, max_length=50),
 ]
-
-
-def study_plan_not_found() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="La malla académica no existe.",
-    )
 
 
 @routerStudyPlans.post(
@@ -55,13 +43,7 @@ def create_plan(
     session: DatabaseSession,
     editor: CatalogEditor,
 ) -> StudyPlanRead:
-    try:
-        study_plan = create_study_plan(session, data)
-    except DuplicateStudyPlanError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=("Ya existe una malla con esa carrera, modalidad y versión."),
-        ) from None
+    study_plan = create_study_plan(session, data)
 
     return StudyPlanRead.model_validate(study_plan)
 
@@ -73,8 +55,8 @@ def create_plan(
 def list_plans(
     session: DatabaseSession,
     user: CurrentUser,
-    offset: Offset = 0,
-    limit: Limit = 20,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
     program_code: ProgramCodeFilter = None,
 ) -> list[StudyPlanRead]:
     study_plans = list_study_plans(
@@ -96,10 +78,7 @@ def read_plan(
     session: DatabaseSession,
     user: CurrentUser,
 ) -> StudyPlanRead:
-    try:
-        study_plan = get_study_plan(session, study_plan_id)
-    except StudyPlanNotFoundError:
-        raise study_plan_not_found() from None
+    study_plan = get_study_plan(session, study_plan_id)
 
     return StudyPlanRead.model_validate(study_plan)
 
@@ -115,24 +94,11 @@ def create_course(
     session: DatabaseSession,
     editor: CatalogEditor,
 ) -> StudyPlanCourseRead:
-    try:
-        course = create_study_plan_course(
-            session=session,
-            study_plan_id=study_plan_id,
-            data=data,
-        )
-    except StudyPlanNotFoundError:
-        raise study_plan_not_found() from None
-    except DuplicateCourseError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Ya existe una asignatura con ese código en la malla.",
-        ) from None
-    except InvalidCourseCycleError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="El ciclo supera el número de ciclos de la malla.",
-        ) from None
+    course = create_study_plan_course(
+        session=session,
+        study_plan_id=study_plan_id,
+        data=data,
+    )
 
     return StudyPlanCourseRead.model_validate(course)
 
@@ -145,17 +111,14 @@ def list_courses(
     study_plan_id: UUID,
     session: DatabaseSession,
     user: CurrentUser,
-    offset: Offset = 0,
-    limit: Limit = 20,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
 ) -> list[StudyPlanCourseRead]:
-    try:
-        courses = list_study_plan_courses(
-            session=session,
-            study_plan_id=study_plan_id,
-            offset=offset,
-            limit=limit,
-        )
-    except StudyPlanNotFoundError:
-        raise study_plan_not_found() from None
+    courses = list_study_plan_courses(
+        session=session,
+        study_plan_id=study_plan_id,
+        offset=offset,
+        limit=limit,
+    )
 
     return [StudyPlanCourseRead.model_validate(course) for course in courses]

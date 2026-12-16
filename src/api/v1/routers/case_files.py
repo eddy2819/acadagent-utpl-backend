@@ -1,19 +1,16 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 
 from src.api.dependencies import (
-    ApplicantUser,
     CurrentUser,
     DatabaseSession,
 )
+from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
 from src.enums import CaseFileStatus
 from src.schemas.case_file import CaseFileCreate, CaseFileRead
 from src.services.case_files.service import (
-    ApplicantRoleRequiredError,
-    CaseFileNotFoundError,
-    StudyPlanNotFoundError,
     create_case_file,
     get_own_case_file,
     list_own_case_files,
@@ -24,8 +21,6 @@ routerCaseFiles = APIRouter(
     tags=["Case files"],
 )
 
-Offset = Annotated[int, Query(ge=0)]
-Limit = Annotated[int, Query(ge=1, le=100)]
 StatusFilter = Annotated[CaseFileStatus | None, Query()]
 
 
@@ -37,26 +32,13 @@ StatusFilter = Annotated[CaseFileStatus | None, Query()]
 def create(
     data: CaseFileCreate,
     session: DatabaseSession,
-    applicant: ApplicantUser,
+    applicant: CurrentUser,
 ) -> CaseFileRead:
-    try:
-        case_file = create_case_file(
-            session=session,
-            applicant=applicant,
-            data=data,
-        )
-
-    except StudyPlanNotFoundError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="La malla académica no existe.",
-        ) from None
-
-    except ApplicantRoleRequiredError:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Necesitas el rol de estudiante para crear un expediente.",
-        ) from None
+    case_file = create_case_file(
+        session=session,
+        applicant=applicant,
+        data=data,
+    )
 
     return CaseFileRead.model_validate(case_file)
 
@@ -68,8 +50,8 @@ def create(
 def list_mine(
     session: DatabaseSession,
     user: CurrentUser,
-    offset: Offset = 0,
-    limit: Limit = 20,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
     current_status: StatusFilter = None,
 ) -> list[CaseFileRead]:
     case_files = list_own_case_files(
@@ -92,17 +74,10 @@ def read_mine(
     session: DatabaseSession,
     user: CurrentUser,
 ) -> CaseFileRead:
-    try:
-        case_file = get_own_case_file(
-            session=session,
-            case_file_id=case_file_id,
-            applicant_id=user.id,
-        )
-
-    except CaseFileNotFoundError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Expediente no encontrado.",
-        ) from None
+    case_file = get_own_case_file(
+        session=session,
+        case_file_id=case_file_id,
+        applicant_id=user.id,
+    )
 
     return CaseFileRead.model_validate(case_file)

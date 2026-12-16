@@ -6,7 +6,6 @@ from pwdlib import PasswordHash
 
 from src.config import get_settings
 
-ALGORITHM = "HS256"
 password_hasher = PasswordHash.recommended()
 
 # Permite ejecutar una verificación también cuando el correo no existe.
@@ -28,13 +27,13 @@ def create_access_token(user_id: UUID) -> str:
     payload = {
         "sub": str(user_id),
         "iat": now,
-        "exp": now + timedelta(minutes=settings.jwt_access_minutes),
+        "exp": now + timedelta(minutes=settings.jwt_access_token_expire_minutes),
     }
 
     return jwt.encode(
         payload,
         settings.jwt_secret.get_secret_value(),
-        algorithm=ALGORITHM,
+        algorithm=settings.jwt_algorithm,
     )
 
 
@@ -42,7 +41,7 @@ def read_access_token(token: str) -> UUID:
     payload = jwt.decode(
         token,
         get_settings().jwt_secret.get_secret_value(),
-        algorithms=[ALGORITHM],
+        algorithms=[get_settings().jwt_algorithm],
         options={"require": ["sub", "iat", "exp"]},
     )
     return UUID(payload["sub"])

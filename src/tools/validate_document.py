@@ -4,13 +4,10 @@ from typing import BinaryIO
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-
-class InvalidPdfError(Exception):
-    pass
-
-
-class PdfTooLargeError(Exception):
-    pass
+from src.core.exceptions import (
+    InvalidPdfError,
+    PdfTooLargeError,
+)
 
 
 def read_and_validate_pdf(
@@ -25,7 +22,7 @@ def read_and_validate_pdf(
         raise InvalidPdfError("El archivo está vacío.")
 
     if len(content) > max_bytes:
-        raise PdfTooLargeError("El archivo supera el tamaño máximo permitido.")
+        raise PdfTooLargeError()
 
     # No confiamos únicamente en la extensión o el MIME del cliente.
     if not content.startswith(b"%PDF-"):
@@ -35,9 +32,7 @@ def read_and_validate_pdf(
         reader = PdfReader(BytesIO(content), strict=False)
 
         if reader.is_encrypted:
-            raise InvalidPdfError(
-                "Para esta demo, sube un PDF sin cifrado ni contraseña."
-            )
+            raise InvalidPdfError("Sube un PDF sin cifrado ni contraseña.")
 
         page_count = len(reader.pages)
 

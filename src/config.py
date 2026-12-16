@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,6 +14,25 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    app_name: str = "AcadAgent-UTPL"
+    app_version: str = "0.1.0"
+
+    app_env: Literal[
+        "development",
+        "testing",
+        "production",
+    ] = "development"
+
+    app_debug: bool = False
+
+    log_level: Literal[
+        "DEBUG",
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL",
+    ] = "INFO"
 
     database_url: SecretStr
     redis_url: SecretStr
@@ -28,8 +48,12 @@ class Settings(BaseSettings):
     ollama_chat_model: str
     ollama_embedding_model: str
     jwt_secret: SecretStr = Field(min_length=32, max_length=64)
-    jwt_algorithm: str = Field(default="HS256")
-    jwt_access_minutes: int = Field(gt=0, default=30)
+
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_access_token_expire_minutes: int = Field(
+        default=30,
+        gt=0,
+    )
 
     max_pdf_upload_bytes: int = Field(gt=0)
     max_pdf_pages: int = Field(gt=0)

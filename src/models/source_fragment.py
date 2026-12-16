@@ -7,6 +7,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,6 +19,9 @@ class SourceFragment(Base):
     __tablename__ = "source_fragments"
 
     __table_args__ = (
+        UniqueConstraint(
+            "processing_id", "sequence_number", name="uq_fragment_processing_sequence"
+        ),
         ForeignKeyConstraint(
             ["processing_id", "document_version_id"],
             [

@@ -1,36 +1,15 @@
 from hashlib import sha256
-from typing import Annotated, Self
+from typing import Self
 from uuid import UUID
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StringConstraints,
     model_validator,
 )
 
-PositiveInteger = Annotated[
-    int,
-    Field(strict=True, ge=1, le=2_147_483_647),
-]
-
-NonBlankText = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-    ),
-]
-
-Sha256Hex = Annotated[
-    str,
-    StringConstraints(
-        min_length=64,
-        max_length=64,
-        pattern=r"^[0-9a-f]{64}$",
-    ),
-]
+from src.schemas.common import NonBlankText, PositiveInteger, Sha256Hex
 
 
 class SourceFragmentCreateInternal(BaseModel):

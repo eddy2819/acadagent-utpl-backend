@@ -24,8 +24,8 @@ class CaseFile(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "length(trim(process_type)) > 0",
-            name="ck_case_files_process_type_not_blank",
+            "process_type IN ('course_equivalency', 'proposal_validation')",
+            name="ck_case_files_supported_process",
         ),
         Index(
             "ix_case_files_applicant_status",

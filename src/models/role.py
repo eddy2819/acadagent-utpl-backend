@@ -16,7 +16,7 @@ class Role(Base):
         ),
         CheckConstraint(
             "length(trim(name)) > 0",
-            name="ck_roles_name_not_black",
+            name="ck_roles_name_not_blank",
         ),
     )
 

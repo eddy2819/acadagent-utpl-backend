@@ -1,4 +1,3 @@
-from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
 
@@ -6,87 +5,30 @@ from fastapi import (
     APIRouter,
     File,
     Form,
-    HTTPException,
-    Query,
     UploadFile,
     status,
 )
 from fastapi.responses import Response
 
 from src.api.dependencies import CurrentUser, DatabaseSession
-from src.integrations.minio_client import (
-    StorageUnavailableError,
-    StoredObjectNotFoundError,
-)
-from src.schemas.document import DocumentRead
+from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
+from src.core.constants import DOCUMENT_TITLE_LENGTH, PDF_MIME_TYPE
+from src.core.exceptions import InvalidDocumentTitleError
+from src.schemas.document import DocumentRead, DocumentType
 from src.schemas.document_version import DocumentVersionRead
 from src.services.documents.service import (
-    DocumentAccessError,
     download_version,
     list_documents,
     list_versions,
     upload_new_document,
     upload_new_version,
 )
-from src.tools.validate_document import (
-    InvalidPdfError,
-    PdfTooLargeError,
-)
 
 routerDocuments = APIRouter(tags=["Documents"])
 
-Offset = Annotated[int, Query(ge=0)]
-Limit = Annotated[int, Query(ge=1, le=100)]
 
-TitleForm = Annotated[
-    str,
-    Form(min_length=1, max_length=300),
-]
-
-DocumentTypeForm = Annotated[
-    str,
-    Form(
-        min_length=1,
-        max_length=100,
-        pattern=r"^[a-z][a-z0-9_]*$",
-    ),
-]
-
-
-@contextmanager
-def document_errors():
-    try:
-        yield
-
-    except DocumentAccessError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recurso no encontrado.",
-        ) from None
-
-    except PdfTooLargeError as error:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=str(error),
-        ) from None
-
-    except InvalidPdfError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from None
-
-    except StoredObjectNotFoundError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="El archivo registrado no está disponible.",
-        ) from None
-
-    except StorageUnavailableError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No se pudo completar la operación de almacenamiento.",
-        ) from None
+TitleForm = Annotated[str, Form(min_length=1, max_length=DOCUMENT_TITLE_LENGTH)]
+DocumentTypeForm = Annotated[DocumentType, Form()]
 
 
 @routerDocuments.post(
@@ -105,22 +47,18 @@ def upload_document(
     title = title.strip()
 
     if not title:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="El título no puede estar vacío.",
-        )
+        raise InvalidDocumentTitleError()
 
-    with document_errors():
-        version = upload_new_document(
-            session=session,
-            user_id=user.id,
-            case_file_id=case_file_id,
-            document_type=document_type,
-            title=title,
-            stream=file.file,
-        )
+    version = upload_new_document(
+        session=session,
+        user_id=user.id,
+        case_file_id=case_file_id,
+        document_type=document_type,
+        title=title,
+        stream=file.file,
+    )
 
-        return DocumentVersionRead.model_validate(version)
+    return DocumentVersionRead.model_validate(version)
 
 
 @routerDocuments.get(
@@ -131,19 +69,18 @@ def read_documents(
     case_file_id: UUID,
     session: DatabaseSession,
     user: CurrentUser,
-    offset: Offset = 0,
-    limit: Limit = 20,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
 ) -> list[DocumentRead]:
-    with document_errors():
-        documents = list_documents(
-            session=session,
-            user_id=user.id,
-            case_file_id=case_file_id,
-            offset=offset,
-            limit=limit,
-        )
+    documents = list_documents(
+        session=session,
+        user_id=user.id,
+        case_file_id=case_file_id,
+        offset=offset,
+        limit=limit,
+    )
 
-        return [DocumentRead.model_validate(document) for document in documents]
+    return [DocumentRead.model_validate(document) for document in documents]
 
 
 @routerDocuments.post(
@@ -157,15 +94,14 @@ def upload_version(
     user: CurrentUser,
     file: Annotated[UploadFile, File()],
 ) -> DocumentVersionRead:
-    with document_errors():
-        version = upload_new_version(
-            session=session,
-            user_id=user.id,
-            document_id=document_id,
-            stream=file.file,
-        )
+    version = upload_new_version(
+        session=session,
+        user_id=user.id,
+        document_id=document_id,
+        stream=file.file,
+    )
 
-        return DocumentVersionRead.model_validate(version)
+    return DocumentVersionRead.model_validate(version)
 
 
 @routerDocuments.get(
@@ -176,19 +112,18 @@ def read_versions(
     document_id: UUID,
     session: DatabaseSession,
     user: CurrentUser,
-    offset: Offset = 0,
-    limit: Limit = 20,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
 ) -> list[DocumentVersionRead]:
-    with document_errors():
-        versions = list_versions(
-            session=session,
-            user_id=user.id,
-            document_id=document_id,
-            offset=offset,
-            limit=limit,
-        )
+    versions = list_versions(
+        session=session,
+        user_id=user.id,
+        document_id=document_id,
+        offset=offset,
+        limit=limit,
+    )
 
-        return [DocumentVersionRead.model_validate(version) for version in versions]
+    return [DocumentVersionRead.model_validate(version) for version in versions]
 
 
 @routerDocuments.get(
@@ -196,7 +131,7 @@ def read_versions(
     response_class=Response,
     responses={
         200: {
-            "content": {"application/pdf": {}},
+            "content": {PDF_MIME_TYPE: {}},
             "description": "Archivo PDF original.",
         }
     },
@@ -206,19 +141,18 @@ def download(
     session: DatabaseSession,
     user: CurrentUser,
 ) -> Response:
-    with document_errors():
-        content, filename = download_version(
-            session=session,
-            user_id=user.id,
-            version_id=version_id,
-        )
+    content, filename = download_version(
+        session=session,
+        user_id=user.id,
+        version_id=version_id,
+    )
 
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+    return Response(
+        content=content,
+        media_type=PDF_MIME_TYPE,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

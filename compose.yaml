@@ -7,6 +7,11 @@ services:
       dockerfile: Dockerfile
 
     environment:
+      APP_NAME: ${APP_NAME:-AcadAgent-UTPL}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      APP_ENV: ${APP_ENV:-development}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Define DOCKER_DATABASE_URL en .env}
       REDIS_URL: ${DOCKER_REDIS_URL:?Define DOCKER_REDIS_URL en .env}
       CHROMA_URL: ${DOCKER_CHROMA_URL:?Define DOCKER_CHROMA_URL en .env}
@@ -21,8 +26,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       JWT_ALGORITHM: ${JWT_ALGORITHM:?Define JWT_ALGORITHM en .env}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:?Define JWT_ACCESS_TOKEN_EXPIRE_MINUTES en .env}
-      MAX_PDF_UPLOAD_BYTES: "${MAX_PDF_UPLOAD_BYTES}"
-      MAX_PDF_PAGES: "${MAX_PDF_PAGES}"
+      MAX_PDF_UPLOAD_BYTES: ${MAX_PDF_UPLOAD_BYTES:?Define MAX_PDF_UPLOAD_BYTES en .env}
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:?Define MAX_PDF_PAGES en .env}
 
     ports:
       - "127.0.0.1:8000:8000"

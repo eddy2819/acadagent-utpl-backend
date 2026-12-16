@@ -1,9 +1,38 @@
+# Git
 .git/
+.gitignore
+
+# IDE
+.vscode/
+
+# Environment and secrets
 .env
+.env.*
 secrets/
+
+# Virtual environments
 .venv/
+.venv_backup/
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Testing
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+coverage.xml
+
+# Code quality
+.ruff_cache/
+.mypy_cache/
+
+# Logs
+*.log
+
+# Distribution
+build/
+dist/
+*.egg-info/

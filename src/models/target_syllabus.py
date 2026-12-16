@@ -14,6 +14,10 @@ class TargetSyllabus(Base):
 
     __table_args__ = (
         CheckConstraint(
+            "minimum_contents NOT IN ('{}'::jsonb, '[]'::jsonb)",
+            name="ck_syllabi_nonempty_contents",
+        ),
+        CheckConstraint(
             "valid_until IS NULL OR valid_until >= valid_from",
             name="ck_target_syllabi_validity",
         ),

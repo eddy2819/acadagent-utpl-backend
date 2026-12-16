@@ -4,26 +4,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from src.core.constants import DEFAULT_LIMIT, DEFAULT_OFFSET
+from src.core.exceptions import (
+    DuplicateCourseError,
+    DuplicateStudyPlanError,
+    InvalidCourseCycleError,
+    StudyPlanNotFoundError,
+)
+from src.db.transactions import write_transaction
 from src.models.study_plan import StudyPlan
 from src.models.study_plan_course import StudyPlanCourse
 from src.schemas.study_plan import StudyPlanCreate
 from src.schemas.study_plan_course import StudyPlanCourseCreateForPlan
-
-
-class StudyPlanNotFoundError(Exception):
-    pass
-
-
-class DuplicateStudyPlanError(Exception):
-    pass
-
-
-class DuplicateCourseError(Exception):
-    pass
-
-
-class InvalidCourseCycleError(Exception):
-    pass
 
 
 def is_unique_violation(
@@ -47,20 +39,15 @@ def create_study_plan(
     study_plan = StudyPlan(**data.model_dump())
 
     try:
-        session.add(study_plan)
-        session.commit()
+        with write_transaction(session):
+            session.add(study_plan)
     except IntegrityError as error:
-        session.rollback()
-
         if is_unique_violation(
             error,
             "uq_study_plans_program_mode_version",
         ):
             raise DuplicateStudyPlanError() from None
 
-        raise
-    except Exception:
-        session.rollback()
         raise
 
     session.refresh(study_plan)
@@ -69,8 +56,8 @@ def create_study_plan(
 
 def list_study_plans(
     session: Session,
-    offset: int = 0,
-    limit: int = 20,
+    offset: int = DEFAULT_OFFSET,
+    limit: int = DEFAULT_LIMIT,
     program_code: str | None = None,
 ) -> list[StudyPlan]:
     statement = select(StudyPlan)
@@ -110,41 +97,35 @@ def create_study_plan_course(
     data: StudyPlanCourseCreateForPlan,
 ) -> StudyPlanCourse:
     try:
-        # Bloquea la malla durante la validación e inserción.
-        study_plan = session.scalar(
-            select(StudyPlan).where(StudyPlan.id == study_plan_id).with_for_update()
-        )
+        with write_transaction(session):
+            # Bloquea la malla durante la validación e inserción.
+            study_plan = session.scalar(
+                select(StudyPlan).where(StudyPlan.id == study_plan_id).with_for_update()
+            )
 
-        if study_plan is None:
-            raise StudyPlanNotFoundError()
+            if study_plan is None:
+                raise StudyPlanNotFoundError()
 
-        if (
-            data.cycle is not None
-            and study_plan.cycle_count is not None
-            and data.cycle > study_plan.cycle_count
-        ):
-            raise InvalidCourseCycleError()
+            if (
+                data.cycle is not None
+                and study_plan.cycle_count is not None
+                and data.cycle > study_plan.cycle_count
+            ):
+                raise InvalidCourseCycleError()
 
-        course = StudyPlanCourse(
-            study_plan_id=study_plan.id,
-            **data.model_dump(),
-        )
+            course = StudyPlanCourse(
+                study_plan_id=study_plan.id,
+                **data.model_dump(),
+            )
 
-        session.add(course)
-        session.commit()
-
+            session.add(course)
     except IntegrityError as error:
-        session.rollback()
-
         if is_unique_violation(
             error,
             "uq_study_plan_courses_study_plan_code",
         ):
             raise DuplicateCourseError() from None
 
-        raise
-    except Exception:
-        session.rollback()
         raise
 
     session.refresh(course)
@@ -154,8 +135,8 @@ def create_study_plan_course(
 def list_study_plan_courses(
     session: Session,
     study_plan_id: UUID,
-    offset: int = 0,
-    limit: int = 20,
+    offset: int = DEFAULT_OFFSET,
+    limit: int = DEFAULT_LIMIT,
 ) -> list[StudyPlanCourse]:
     get_study_plan(session, study_plan_id)
 

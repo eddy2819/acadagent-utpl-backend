@@ -7,22 +7,21 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from src.config import get_settings
-from src.enums import DocumentProcessingStatus
-from src.integrations.minio_client import (
+from src.core.constants import PDF_MIME_TYPE
+from src.core.exceptions import (
+    DocumentAccessError,
     StorageUnavailableError,
-    get_pdf,
-    put_pdf,
 )
+from src.db.transactions import write_transaction
+from src.enums import DocumentProcessingStatus
+from src.integrations.minio_client import get_pdf, put_pdf
 from src.models.case_file import CaseFile
 from src.models.document import Document
 from src.models.document_version import DocumentVersion
+from src.services.case_files.service import find_own_case_file
 from src.tools.validate_document import read_and_validate_pdf
 
 logger = logging.getLogger(__name__)
-
-
-class DocumentAccessError(Exception):
-    pass
 
 
 def get_owned_case_file(
@@ -30,13 +29,7 @@ def get_owned_case_file(
     case_file_id: UUID,
     user_id: UUID,
 ) -> CaseFile:
-    case_file = session.scalar(
-        select(CaseFile).where(
-            CaseFile.id == case_file_id,
-            CaseFile.applicant_id == user_id,
-        )
-    )
-
+    case_file = find_own_case_file(session, case_file_id, user_id)
     if case_file is None:
         raise DocumentAccessError()
 
@@ -59,7 +52,9 @@ def get_owned_document(
     )
 
     if lock:
-        statement = statement.with_for_update(of=Document)
+        statement = statement.with_for_update(
+            of=(Document, CaseFile)
+        ).execution_options(populate_existing=True)
 
     document = session.scalar(statement)
 
@@ -69,65 +64,81 @@ def get_owned_document(
     return document
 
 
-def persist_version(
+def _upload(
     session: Session,
-    document: Document,
     user_id: UUID,
-    content: bytes,
-    version_number: int,
+    stream: BinaryIO,
+    *,
+    new_document: Document | None = None,
+    document_id: UUID | None = None,
 ) -> DocumentVersion:
     settings = get_settings()
     version_id = uuid4()
-
-    object_key = (
-        f"case-files/{document.case_file_id}/"
-        f"documents/{document.id}/"
-        f"versions/{version_id}.pdf"
-    )
-
-    version = DocumentVersion(
-        id=version_id,
-        document_id=document.id,
-        uploaded_by=user_id,
-        version_number=version_number,
-        bucket=settings.minio_bucket,
-        object_key=object_key,
-        sha256=sha256(content).hexdigest(),
-        mime_type="application/pdf",
-        size_bytes=len(content),
-        processing_status=DocumentProcessingStatus.PENDING,
-    )
-
-    storage_attempted = False
-
+    attempted = False
     try:
-        session.add(version)
+        with write_transaction(session):
+            if new_document is not None:
+                assert new_document.case_file_id is not None
+                get_owned_case_file(session, new_document.case_file_id, user_id)
+                document = new_document
+            else:
+                assert document_id is not None
+                document = get_owned_document(session, document_id, user_id)
 
-        # Validar las restricciones SQL antes de subir el objeto.
-        session.flush()
-
-        storage_attempted = True
-        put_pdf(
-            bucket=version.bucket,
-            object_key=version.object_key,
-            content=content,
-        )
-
-        session.commit()
-
-    except Exception:
-        session.rollback()
-
-        if storage_attempted:
-            # PostgreSQL y MinIO no comparten una transacción.
-            # Una caída puede dejar un objeto pendiente de conciliación.
-            logger.error(
-                "Upload requires reconciliation: version_id=%s",
-                version_id,
+            content = read_and_validate_pdf(
+                stream=stream,
+                max_bytes=settings.max_pdf_upload_bytes,
+                max_pages=settings.max_pdf_pages,
             )
+            digest = sha256(content).hexdigest()
+            case_id = document.case_file_id
+            key = f"case-files/{case_id}/documents/{document.id}/versions/{version_id}.pdf"
+            bucket = settings.minio_bucket
+            attempted = True
+            put_pdf(bucket=bucket, object_key=key, content=content)
+            stored = get_pdf(bucket=bucket, object_key=key, expected_size=len(content))
+            if sha256(stored).hexdigest() != digest:
+                raise StorageUnavailableError(
+                    "La copia almacenada no coincide con el original."
+                )
 
+            # Tomar el bloqueo solo tras la transferencia y revalidar la propiedad.
+            if new_document is not None:
+                if find_own_case_file(session, case_id, user_id, lock=True) is None:
+                    raise DocumentAccessError()
+                session.add(document)
+                session.flush()
+                number = 1
+            else:
+                document = get_owned_document(session, document.id, user_id, lock=True)
+                if document.case_file_id != case_id:
+                    raise DocumentAccessError()
+                previous = session.scalar(
+                    select(func.max(DocumentVersion.version_number)).where(
+                        DocumentVersion.document_id == document.id
+                    )
+                )
+                number = (previous or 0) + 1
+            version = DocumentVersion(
+                id=version_id,
+                document_id=document.id,
+                uploaded_by=user_id,
+                version_number=number,
+                bucket=bucket,
+                object_key=key,
+                sha256=digest,
+                mime_type=PDF_MIME_TYPE,
+                size_bytes=len(content),
+                processing_status=DocumentProcessingStatus.PENDING,
+            )
+            session.add(version)
+    except Exception:
+        if attempted:
+            # El resultado del COMMIT puede ser incierto. Conciliar antes de borrar.
+            logger.error(
+                "upload_reconciliation_required", extra={"version_id": str(version_id)}
+            )
         raise
-
     session.refresh(version)
     return version
 
@@ -140,81 +151,16 @@ def upload_new_document(
     title: str,
     stream: BinaryIO,
 ) -> DocumentVersion:
-    try:
-        get_owned_case_file(session, case_file_id, user_id)
-
-        settings = get_settings()
-        content = read_and_validate_pdf(
-            stream=stream,
-            max_bytes=settings.max_pdf_upload_bytes,
-            max_pages=settings.max_pdf_pages,
-        )
-
-        document = Document(
-            id=uuid4(),
-            case_file_id=case_file_id,
-            document_type=document_type,
-            title=title,
-        )
-
-        session.add(document)
-        session.flush()
-
-        return persist_version(
-            session=session,
-            document=document,
-            user_id=user_id,
-            content=content,
-            version_number=1,
-        )
-
-    except Exception:
-        session.rollback()
-        raise
+    document = Document(
+        id=uuid4(), case_file_id=case_file_id, document_type=document_type, title=title
+    )
+    return _upload(session, user_id, stream, new_document=document)
 
 
 def upload_new_version(
-    session: Session,
-    user_id: UUID,
-    document_id: UUID,
-    stream: BinaryIO,
+    session: Session, user_id: UUID, document_id: UUID, stream: BinaryIO
 ) -> DocumentVersion:
-    try:
-        # Primero comprobar acceso, antes de analizar el archivo.
-        get_owned_document(session, document_id, user_id)
-
-        settings = get_settings()
-        content = read_and_validate_pdf(
-            stream=stream,
-            max_bytes=settings.max_pdf_upload_bytes,
-            max_pages=settings.max_pdf_pages,
-        )
-
-        # Serializar la numeración de versiones del mismo documento.
-        document = get_owned_document(
-            session,
-            document_id,
-            user_id,
-            lock=True,
-        )
-
-        last_number = session.scalar(
-            select(func.max(DocumentVersion.version_number)).where(
-                DocumentVersion.document_id == document.id
-            )
-        )
-
-        return persist_version(
-            session=session,
-            document=document,
-            user_id=user_id,
-            content=content,
-            version_number=(last_number or 0) + 1,
-        )
-
-    except Exception:
-        session.rollback()
-        raise
+    return _upload(session, user_id, stream, document_id=document_id)
 
 
 def list_documents(

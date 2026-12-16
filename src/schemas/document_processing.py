@@ -1,24 +1,15 @@
 from datetime import datetime
-from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    Field,
-    StringConstraints,
 )
 
 from src.enums import ProcessingAttemptStatus
+from src.schemas.common import LongText, PositiveInteger
 
-NonBlankText = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=200,
-    ),
-]
+NonBlankText = LongText
 
 
 class DocumentProcessingCreateInternal(BaseModel):
@@ -26,11 +17,7 @@ class DocumentProcessingCreateInternal(BaseModel):
 
     document_version_id: UUID
     stage: NonBlankText
-    attempt_number: int = Field(
-        strict=True,
-        ge=1,
-        le=2_147_483_647,
-    )
+    attempt_number: PositiveInteger
     tool_name: NonBlankText
     tool_version: NonBlankText
 

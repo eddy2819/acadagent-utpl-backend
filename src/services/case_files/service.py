@@ -3,6 +3,13 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from src.core.constants import DEFAULT_LIMIT, DEFAULT_OFFSET
+from src.core.exceptions import (
+    ApplicantRoleRequiredError,
+    CaseFileNotFoundError,
+    StudyPlanNotFoundError,
+)
+from src.db.transactions import write_transaction
 from src.enums import CaseFileStatus, UserRole
 from src.models.case_file import CaseFile
 from src.models.study_plan import StudyPlan
@@ -11,26 +18,13 @@ from src.schemas.case_file import CaseFileCreate
 from src.services.auth.service import user_has_role
 
 
-class StudyPlanNotFoundError(Exception):
-    pass
-
-
-class CaseFileNotFoundError(Exception):
-    pass
-
-
-class ApplicantRoleRequiredError(Exception):
-    pass
-
-
 def create_case_file(
     session: Session,
     applicant: User,
     data: CaseFileCreate,
 ) -> CaseFile:
-    try:
+    with write_transaction(session):
         if not user_has_role(
-            session,
             applicant,
             UserRole.STUDENT.value,
         ):
@@ -53,11 +47,6 @@ def create_case_file(
         )
 
         session.add(case_file)
-        session.commit()
-
-    except Exception:
-        session.rollback()
-        raise
 
     session.refresh(case_file)
     return case_file
@@ -66,8 +55,8 @@ def create_case_file(
 def list_own_case_files(
     session: Session,
     applicant_id: UUID,
-    offset: int = 0,
-    limit: int = 20,
+    offset: int = DEFAULT_OFFSET,
+    limit: int = DEFAULT_LIMIT,
     current_status: CaseFileStatus | None = None,
 ) -> list[CaseFile]:
     statement = select(CaseFile).where(CaseFile.applicant_id == applicant_id)
@@ -87,17 +76,23 @@ def list_own_case_files(
     return list(session.scalars(statement).all())
 
 
+def find_own_case_file(
+    session: Session, case_file_id: UUID, applicant_id: UUID, *, lock: bool = False
+) -> CaseFile | None:
+    statement = select(CaseFile).where(
+        CaseFile.id == case_file_id, CaseFile.applicant_id == applicant_id
+    )
+    if lock:
+        statement = statement.with_for_update(read=True)
+    return session.scalar(statement)
+
+
 def get_own_case_file(
     session: Session,
     case_file_id: UUID,
     applicant_id: UUID,
 ) -> CaseFile:
-    case_file = session.scalar(
-        select(CaseFile).where(
-            CaseFile.id == case_file_id,
-            CaseFile.applicant_id == applicant_id,
-        )
-    )
+    case_file = find_own_case_file(session, case_file_id, applicant_id)
 
     if case_file is None:
         raise CaseFileNotFoundError()

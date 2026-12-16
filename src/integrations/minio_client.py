@@ -6,14 +6,11 @@ from minio.error import MinioException, S3Error
 from urllib3.exceptions import HTTPError
 
 from src.config import get_settings
-
-
-class StorageUnavailableError(Exception):
-    pass
-
-
-class StoredObjectNotFoundError(Exception):
-    pass
+from src.core.constants import PDF_MIME_TYPE
+from src.core.exceptions import (
+    StorageUnavailableError,
+    StoredObjectNotFoundError,
+)
 
 
 @lru_cache
@@ -59,7 +56,7 @@ def put_pdf(
             object_name=object_key,
             data=BytesIO(content),
             length=len(content),
-            content_type="application/pdf",
+            content_type=PDF_MIME_TYPE,
         )
     except (MinioException, HTTPError, OSError) as error:
         raise StorageUnavailableError("No se pudo guardar el archivo.") from error

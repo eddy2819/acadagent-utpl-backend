@@ -6,35 +6,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StringConstraints,
 )
 
-CourseCode = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=50,
-    ),
-]
+from src.schemas.common import LongText, MediumText, PositiveSmallInteger, ShortText
 
-CourseName = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=200,
-    ),
-]
-
-CurricularGroup = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=100,
-    ),
-]
+CourseCode = ShortText
+CourseName = LongText
+CurricularGroup = MediumText
 
 NonNegativeDecimal = Annotated[
     Decimal,
@@ -44,10 +22,7 @@ NonNegativeDecimal = Annotated[
     ),
 ]
 
-CycleNumber = Annotated[
-    int,
-    Field(strict=True, ge=1, le=32767),
-]
+CycleNumber = PositiveSmallInteger
 
 
 class StudyPlanCourseCreateForPlan(BaseModel):

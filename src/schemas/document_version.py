@@ -1,32 +1,14 @@
 from datetime import datetime
-from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StringConstraints,
 )
 
 from src.enums import DocumentProcessingStatus
-
-NonBlankText = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-    ),
-]
-
-Sha256Hex = Annotated[
-    str,
-    StringConstraints(
-        min_length=64,
-        max_length=64,
-        pattern=r"^[0-9a-f]{64}$",
-    ),
-]
+from src.schemas.common import NonBlankText, PositiveInteger, Sha256Hex
 
 
 class DocumentVersionCreateInternal(BaseModel):
@@ -35,11 +17,7 @@ class DocumentVersionCreateInternal(BaseModel):
     document_id: UUID
     uploaded_by: UUID | None = None
 
-    version_number: int = Field(
-        strict=True,
-        ge=1,
-        le=2_147_483_647,
-    )
+    version_number: PositiveInteger
 
     bucket: NonBlankText
     object_key: NonBlankText

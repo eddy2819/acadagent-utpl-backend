@@ -1,55 +1,20 @@
 from datetime import date
-from typing import Annotated, Self
+from typing import Self
 from uuid import UUID
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    Field,
-    StringConstraints,
     model_validator,
 )
 
-ProgramCode = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=50,
-    ),
-]
+from src.schemas.common import LongText, MediumText, PositiveSmallInteger, ShortText
 
-ProgramName = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=200,
-    ),
-]
-
-StudyPlanVersion = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=50,
-    ),
-]
-
-DeliveryMode = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=100,
-    ),
-]
-
-CycleCount = Annotated[
-    int,
-    Field(strict=True, ge=1, le=32767),
-]
+ProgramCode = ShortText
+ProgramName = LongText
+StudyPlanVersion = ShortText
+DeliveryMode = MediumText
+CycleCount = PositiveSmallInteger
 
 
 class StudyPlanCreate(BaseModel):

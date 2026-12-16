@@ -1,26 +1,12 @@
 from datetime import datetime
-from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict
 
-InstitutionalCode = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=100,
-    ),
-]
+from src.schemas.common import MediumText, ShortText
 
-AffiliationType = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=50,
-    ),
-]
+InstitutionalCode = MediumText
+AffiliationType = ShortText
 
 
 class ApplicantProfileCreate(BaseModel):
