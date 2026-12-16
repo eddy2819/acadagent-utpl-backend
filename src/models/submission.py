@@ -25,6 +25,7 @@ class Submission(Base):
     __tablename__ = "submissions"
 
     __table_args__ = (
+        UniqueConstraint("id", "case_file_id", name="uq_submissions_case_identity"),
         UniqueConstraint(
             "case_file_id",
             "submission_number",

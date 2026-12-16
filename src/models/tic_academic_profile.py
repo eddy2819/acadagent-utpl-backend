@@ -25,6 +25,13 @@ class TicAcademicProfile(Base):
     __tablename__ = "tic_academic_profiles"
 
     __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "student_id",
+            "tic_call_id",
+            "study_plan_id",
+            name="uq_tic_profile_owner_call_plan",
+        ),
         ForeignKeyConstraint(
             ["tic_call_id", "survey_version_id"],
             [
@@ -64,8 +71,8 @@ class TicAcademicProfile(Base):
         ),
         CheckConstraint(
             """
-            status = 'draft'
-            OR academic_answers <> '{}'::jsonb
+              status = 'draft'
+              OR jsonb_strip_nulls(academic_answers) <> '{}'::jsonb
             """,
             name="ck_tic_profiles_submitted_answers",
         ),

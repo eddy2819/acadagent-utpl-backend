@@ -16,6 +16,8 @@ class ApplicantProfile(Base):
         primary_key=True,
     )
 
+    full_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     institutional_code: Mapped[str | None] = mapped_column(
         Text,
         unique=True,

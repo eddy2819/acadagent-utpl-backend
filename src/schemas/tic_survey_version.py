@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import (
@@ -6,14 +7,18 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictBool,
+    StrictInt,
+    StrictStr,
     model_validator,
 )
 
 from src.enums import SurveyQuestionType
 from src.schemas.common import (
+    CatalogCode,
+    CommentText,
     LongText,
-    NonBlankText,
     PositiveInteger,
+    QuestionText,
     ShortText,
 )
 
@@ -22,21 +27,21 @@ class SurveyOption(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: ShortText
-    label: NonBlankText
+    label: LongText
 
 
 class SurveyCondition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     field: ShortText
-    equals: str | bool | int
+    equals: StrictStr | StrictBool | StrictInt
 
 
 class SurveyQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: ShortText
-    label: NonBlankText
+    label: QuestionText
     order: PositiveInteger
     type: SurveyQuestionType
 
@@ -45,7 +50,8 @@ class SurveyQuestion(BaseModel):
 
     options: list[SurveyOption] = Field(default_factory=list)
 
-    catalog: ShortText | None = None
+    catalog: Literal["academic_domains"] | None = None
+
     visible_if: SurveyCondition | None = None
 
     @model_validator(mode="after")
@@ -62,12 +68,12 @@ class SurveyQuestion(BaseModel):
                 )
 
         elif self.options or self.catalog:
-            raise ValueError("Este tipo de pregunta no admite opciones.")
+            raise ValueError("Este tipo de pregunta no admite opciones ni catálogos.")
 
         option_codes = [option.code for option in self.options]
 
         if len(option_codes) != len(set(option_codes)):
-            raise ValueError("Existen opciones duplicadas.")
+            raise ValueError("Existen códigos de opciones duplicados.")
 
         return self
 
@@ -81,36 +87,124 @@ class SurveySection(BaseModel):
 
     questions: list[SurveyQuestion] = Field(min_length=1)
 
+    @model_validator(mode="after")
+    def validate_question_order(self):
+        orders = [question.order for question in self.questions]
+
+        if len(orders) != len(set(orders)):
+            raise ValueError(
+                "Existen preguntas con orden duplicado dentro de la sección."
+            )
+
+        return self
+
 
 class SurveyDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sections: list[SurveySection] = Field(min_length=1)
 
+    @staticmethod
+    def validate_condition(
+        question: SurveyQuestion,
+        parent: SurveyQuestion,
+    ) -> None:
+        condition = question.visible_if
+
+        if condition is None:
+            return
+
+        value = condition.equals
+
+        if parent.type == SurveyQuestionType.BOOLEAN:
+            if type(value) is not bool:
+                raise ValueError("La condición requiere un valor booleano.")
+
+        elif parent.type == SurveyQuestionType.INTEGER:
+            if type(value) is not int:
+                raise ValueError("La condición requiere un número entero.")
+
+        elif parent.type == SurveyQuestionType.SINGLE_SELECT:
+            if not isinstance(value, str):
+                raise ValueError("La condición requiere un código de opción.")
+
+            if parent.catalog is not None:
+                raise ValueError(
+                    "Las condiciones sobre catálogos requieren validación específica."
+                )
+
+            allowed_options = {option.code for option in parent.options}
+
+            if value not in allowed_options:
+                raise ValueError("La condición utiliza una opción inexistente.")
+
+        else:
+            raise ValueError("Este tipo de pregunta no admite condiciones de igualdad.")
+
     @model_validator(mode="after")
     def validate_questions(self):
-        section_codes = set()
-        question_codes = set()
+        section_codes: set[str] = set()
+        section_orders: set[int] = set()
 
-        for section in self.sections:
+        question_orders: set[int] = set()
+
+        previous_questions: dict[str, SurveyQuestion] = {}
+
+        ordered_sections = sorted(
+            self.sections,
+            key=lambda section: section.order,
+        )
+
+        last_question_order = 0
+
+        for section in ordered_sections:
             if section.code in section_codes:
-                raise ValueError("Existen secciones duplicadas.")
+                raise ValueError("Existen códigos de secciones duplicados.")
+
+            if section.order in section_orders:
+                raise ValueError("Existen secciones con orden duplicado.")
 
             section_codes.add(section.code)
+            section_orders.add(section.order)
 
-            for question in section.questions:
-                if question.code in question_codes:
-                    raise ValueError("Existen preguntas duplicadas.")
+            ordered_questions = sorted(
+                section.questions,
+                key=lambda question: question.order,
+            )
 
-                if (
-                    question.visible_if is not None
-                    and question.visible_if.field not in question_codes
-                ):
+            for question in ordered_questions:
+                if question.code in previous_questions:
+                    raise ValueError("Existen códigos de preguntas duplicados.")
+
+                if question.order in question_orders:
+                    raise ValueError("Existen preguntas con orden global duplicado.")
+
+                if question.order <= last_question_order:
                     raise ValueError(
-                        "La condición debe referenciar una pregunta anterior."
+                        "El orden de las preguntas es "
+                        "incompatible con el orden de secciones."
                     )
 
-                question_codes.add(question.code)
+                if question.visible_if is not None:
+                    parent_code = question.visible_if.field
+
+                    parent = previous_questions.get(parent_code)
+
+                    if parent is None:
+                        raise ValueError(
+                            "La condición debe referenciar "
+                            "una pregunta anterior existente."
+                        )
+
+                    self.validate_condition(
+                        question,
+                        parent,
+                    )
+
+                previous_questions[question.code] = question
+
+                question_orders.add(question.order)
+                last_question_order = question.order
 
         return self
 
@@ -118,10 +212,11 @@ class SurveyDefinition(BaseModel):
 class TicSurveyVersionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    code: ShortText
+    code: CatalogCode
     version: PositiveInteger
     title: LongText
-    description: NonBlankText | None = None
+    description: CommentText | None = None
+
     question_definition: SurveyDefinition
 
 
@@ -133,6 +228,8 @@ class TicSurveyVersionRead(BaseModel):
     version: int
     title: str
     description: str | None
+
     question_definition: SurveyDefinition
+
     published_at: datetime | None
     created_at: datetime

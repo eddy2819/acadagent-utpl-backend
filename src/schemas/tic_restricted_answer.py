@@ -4,7 +4,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from src.schemas.common import LongText, NonBlankText
+from src.schemas.common import (
+    CommentText,
+    LongText,
+)
 
 
 class TicRestrictedAnswerCreate(BaseModel):
@@ -25,7 +28,7 @@ class TicRestrictedAnswerCreate(BaseModel):
 
     project_location: LongText | None = None
 
-    additional_comments: NonBlankText | None = None
+    additional_comments: CommentText | None = None
 
 
 class TicRestrictedAnswerMetadata(BaseModel):

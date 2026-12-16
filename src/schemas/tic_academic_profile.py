@@ -10,11 +10,17 @@ from pydantic import (
 )
 
 from src.enums import TicProfileStatus
-from src.schemas.common import NonBlankText, ShortText
+from src.schemas.common import (
+    PreliminaryIdeaText,
+    ShortText,
+)
 
 
 class AcademicAnswersV1(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+    )
 
     academic_performance: (
         Literal[
@@ -58,7 +64,7 @@ class AcademicAnswersV1(BaseModel):
 
     tic_expectations: list[ShortText] | None = None
 
-    preliminary_idea: NonBlankText | None = None
+    preliminary_idea: PreliminaryIdeaText | None = None
 
     time_availability: (
         Literal[
@@ -81,11 +87,24 @@ class AcademicAnswersV1(BaseModel):
     )
     @classmethod
     def validate_unique_values(cls, values):
-        if values is not None:
-            if len(values) != len(set(values)):
-                raise ValueError("No se permiten opciones duplicadas.")
+        if values is None:
+            return values
+
+        if not values:
+            raise ValueError("La selección debe contener al menos una opción.")
+
+        if len(values) != len(set(values)):
+            raise ValueError("No se permiten opciones duplicadas.")
 
         return values
+
+    def to_storage(self) -> dict:
+        """Construye el JSON académico sin campos nulos."""
+
+        return self.model_dump(
+            mode="json",
+            exclude_none=True,
+        )
 
 
 class TicAcademicProfileCreate(BaseModel):
@@ -109,9 +128,12 @@ class TicAcademicProfileRead(BaseModel):
     tic_call_id: UUID
     survey_version_id: UUID
     study_plan_id: UUID
+
     version_number: int
     status: TicProfileStatus
+
     academic_answers: AcademicAnswersV1
+
     submitted_at: datetime | None
     created_at: datetime
     updated_at: datetime

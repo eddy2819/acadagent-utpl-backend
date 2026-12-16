@@ -1,2 +1,12 @@
 -r requirements.txt
+
+# Testing
 pytest>=8,<10
+pytest-cov
+
+# Code quality
+ruff
+mypy
+
+# Dependency security
+pip-audit

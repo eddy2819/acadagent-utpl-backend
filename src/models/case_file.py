@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
 )
@@ -23,6 +24,13 @@ class CaseFile(Base):
     __tablename__ = "case_files"
 
     __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "applicant_id",
+            "target_study_plan_id",
+            "process_type",
+            name="uq_case_files_owner_plan_process",
+        ),
         CheckConstraint(
             "process_type IN ('course_equivalency', 'proposal_validation')",
             name="ck_case_files_supported_process",

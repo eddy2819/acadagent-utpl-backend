@@ -3,13 +3,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from src.schemas.common import MediumText, ShortText
+from src.schemas.common import CatalogCode, MediumText
 
 
 class AcademicPeriodCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    code: ShortText
+    code: CatalogCode
     name: MediumText
     start_date: date
     end_date: date

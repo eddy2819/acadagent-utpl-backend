@@ -4,18 +4,18 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from src.schemas.common import (
+    CatalogCode,
+    DescriptionText,
     MediumText,
-    NonBlankText,
-    ShortText,
 )
 
 
 class AcademicDomainCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    code: ShortText
+    code: CatalogCode
     name: MediumText
-    description: NonBlankText | None = None
+    description: DescriptionText | None = None
 
 
 class AcademicDomainRead(BaseModel):

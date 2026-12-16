@@ -9,7 +9,7 @@ from pydantic import (
 )
 
 from src.enums import TicCallStatus
-from src.schemas.common import LongText, ShortText
+from src.schemas.common import CatalogCode, LongText
 
 
 class TicCallCreate(BaseModel):
@@ -17,7 +17,8 @@ class TicCallCreate(BaseModel):
 
     academic_period_id: UUID
     survey_version_id: UUID
-    code: ShortText
+
+    code: CatalogCode
     name: LongText
 
     opens_at: AwareDatetime | None = None
@@ -43,9 +44,12 @@ class TicCallRead(BaseModel):
     id: UUID
     academic_period_id: UUID
     survey_version_id: UUID
+
     code: str
     name: str
+
     opens_at: datetime | None
     closes_at: datetime | None
+
     status: TicCallStatus
     created_at: datetime

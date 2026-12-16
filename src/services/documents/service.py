@@ -92,6 +92,7 @@ def _upload(
             )
             digest = sha256(content).hexdigest()
             case_id = document.case_file_id
+            assert case_id is not None
             key = f"case-files/{case_id}/documents/{document.id}/versions/{version_id}.pdf"
             bucket = settings.minio_bucket
             attempted = True
