@@ -1,3 +1,12 @@
+from sqlalchemy.exc import IntegrityError
+
+from src.models import (
+    CaseFile,
+    CaseFileStatusHistory,
+    SubmissionDocument,
+    TicProposalDocument,
+)
+
 """Pruebas HTTP del flujo TIC con PostgreSQL y MinIO temporales."""
 
 import base64
@@ -234,8 +243,34 @@ def test_tic_lifecycle(pdf_environment, monkeypatch):
     assert upload().status_code == 201
     attachments = req("GET", base + "/documents")
     assert attachments
+    assert (
+        conn.scalar(select(CaseFile.current_status).where(CaseFile.id == case))
+        == "draft"
+    )
+    attachment_id = UUID(attachments[0]["version"]["id"])
+    conn.execute(
+        TicProposalDocument.__table__.insert().values(
+            proposal_version_id=UUID(vid),
+            submission_id=UUID(sid),
+            document_version_id=attachment_id,
+            document_role="main",
+        )
+    )
     result = req("POST", submit, 200, {"profile_id": current})
     assert result["review_status"] == "submitted"
+    assert (
+        conn.scalar(select(CaseFile.current_status).where(CaseFile.id == case))
+        == "received"
+    )
+    assert (
+        conn.scalar(
+            select(CaseFileStatusHistory.previous_status).where(
+                CaseFileStatusHistory.case_file_id == case,
+                CaseFileStatusHistory.new_status == "received",
+            )
+        )
+        == "draft"
+    )
     assert conn.scalar(select(TicContext.profile_id)) == UUID(current)
     assert req("GET", url)["submitted_at"] == result["submitted_at"]
     assert req("GET", base + "/documents") == attachments
@@ -252,6 +287,29 @@ def test_tic_lifecycle(pdf_environment, monkeypatch):
             {**data, "title": f"Revisión {i}", "submission_id": sid2},
         )
         assert rev["version_number"] == 2
+    with pytest.raises(IntegrityError), conn.begin_nested():
+        conn.execute(
+            TicProposalDocument.__table__.insert().values(
+                proposal_version_id=UUID(rev["id"]),
+                submission_id=UUID(sid2),
+                document_version_id=attachment_id,
+                document_role="annex",
+            )
+        )
+    conn.execute(
+        SubmissionDocument.__table__.insert().values(
+            submission_id=UUID(sid2), document_version_id=attachment_id
+        )
+    )
+    with pytest.raises(IntegrityError), conn.begin_nested():
+        conn.execute(
+            TicProposalDocument.__table__.insert().values(
+                proposal_version_id=UUID(rev["id"]),
+                submission_id=UUID(sid),
+                document_version_id=attachment_id,
+                document_role="annex",
+            )
+        )
     retry = f"/submissions/{sid2}/submit"
     req("POST", retry, 409)
     conn.execute(

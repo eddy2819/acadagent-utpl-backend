@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, StrEnum
 
 
 class UserRole(str, Enum):
@@ -37,6 +37,7 @@ class SubmissionStatus(str, Enum):
 
 
 class CaseFileStatus(str, Enum):
+    DRAFT = "draft"
     RECEIVED = "received"
     PENDING_INFORMATION = "pending_information"
     IN_ANALYSIS = "in_analysis"
@@ -76,3 +77,58 @@ class SurveyQuestionType(str, Enum):
     INTEGER = "integer"
     SINGLE_SELECT = "single_select"
     MULTI_SELECT = "multi_select"
+
+
+class AcademicRecordStatus(StrEnum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    GRADUATED = "graduated"
+    WITHDRAWN = "withdrawn"
+    TRANSFERRED = "transferred"
+
+
+class AcademicDataSource(StrEnum):
+    STUDENT = "student"
+    DOCUMENT = "document"
+    ADMINISTRATOR = "administrator"
+    INSTITUTIONAL_API = "institutional_api"
+
+
+class AcademicVerificationStatus(StrEnum):
+    PENDING = "pending"
+    DECLARED = "declared"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+
+
+class PlanIdentificationMethod(StrEnum):
+    MANUAL = "manual"
+    ADMISSION_PERIOD = "admission_period"
+    COURSE_MATCHING = "course_matching"
+    DOCUMENT_EXTRACTION = "document_extraction"
+    INSTITUTIONAL_SYNC = "institutional_sync"
+
+
+class DocumentImportStatus(StrEnum):
+    CREATED = "created"
+    UPLOADING = "uploading"
+    PROCESSING = "processing"
+    READY_FOR_REVIEW = "ready_for_review"
+    CONFIRMED = "confirmed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class ImportDocumentRole(StrEnum):
+    PROPOSAL = "proposal"
+    ACADEMIC_EVIDENCE = "academic_evidence"
+    ANNEX = "annex"
+    REFERENCE = "reference"
+
+
+class ProposalDocumentRole(StrEnum):
+    MAIN = "main"
+    ANNEX = "annex"
+    EVIDENCE = "evidence"
+    REFERENCE = "reference"

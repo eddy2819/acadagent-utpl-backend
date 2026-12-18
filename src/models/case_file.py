@@ -25,6 +25,9 @@ class CaseFile(Base):
 
     __table_args__ = (
         UniqueConstraint(
+            "id", "applicant_id", "process_type", name="uq_case_owner_process"
+        ),
+        UniqueConstraint(
             "id",
             "applicant_id",
             "target_study_plan_id",
@@ -75,8 +78,8 @@ class CaseFile(Base):
             validate_strings=True,
             values_callable=lambda items: [item.value for item in items],
         ),
-        default=CaseFileStatus.RECEIVED,
-        server_default=CaseFileStatus.RECEIVED.value,
+        default=CaseFileStatus.DRAFT,
+        server_default=CaseFileStatus.DRAFT.value,
         nullable=False,
     )
 

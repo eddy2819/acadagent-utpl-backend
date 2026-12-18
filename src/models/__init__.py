@@ -1,5 +1,6 @@
 from src.models.academic_domain import AcademicDomain
 from src.models.academic_period import AcademicPeriod
+from src.models.academic_program import AcademicProgram
 from src.models.academic_source import AcademicSource
 from src.models.agent_profile import AgentProfile
 from src.models.ai_configuration import AIConfiguration
@@ -12,8 +13,11 @@ from src.models.case_file import CaseFile
 from src.models.case_file_assignment import CaseFileAssignment
 from src.models.case_file_status_history import CaseFileStatusHistory
 from src.models.course_domain import CourseDomain
+from src.models.delivery_mode import DeliveryMode
 from src.models.document import Document
 from src.models.document_artifact import DocumentArtifact
+from src.models.document_import import DocumentImport
+from src.models.document_import_item import DocumentImportItem
 from src.models.document_processing import DocumentProcessing
 from src.models.document_version import DocumentVersion
 from src.models.execution import Execution
@@ -43,6 +47,7 @@ from src.models.rule_version import RuleVersion
 from src.models.search_result import SearchResult
 from src.models.sent_context import SentContext
 from src.models.source_fragment import SourceFragment
+from src.models.student_academic_record import StudentAcademicRecord
 from src.models.study_plan import StudyPlan
 from src.models.study_plan_course import StudyPlanCourse
 from src.models.submission import Submission
@@ -52,6 +57,7 @@ from src.models.target_syllabus import TargetSyllabus
 from src.models.tic_academic_profile import TicAcademicProfile
 from src.models.tic_appeal import TicAppeal
 from src.models.tic_call import TicCall
+from src.models.tic_call_study_plan import TicCallStudyPlan
 from src.models.tic_comparison import TicComparison
 from src.models.tic_comparison_member import TicComparisonMember
 from src.models.tic_context import TicContext
@@ -62,6 +68,7 @@ from src.models.tic_objective_rule import TicObjectiveRule
 from src.models.tic_profile_domain import TicProfileDomain
 from src.models.tic_proposal import TicProposal
 from src.models.tic_proposal_component import TicProposalComponent
+from src.models.tic_proposal_document import TicProposalDocument
 from src.models.tic_proposal_reference import TicProposalReference
 from src.models.tic_proposal_version import TicProposalVersion
 from src.models.tic_related_course import TicRelatedCourse
@@ -76,6 +83,13 @@ from src.models.user_role import UserRoleAssignment
 from src.models.verified_citation import VerifiedCitation
 
 __all__ = [
+    "TicProposalDocument",
+    "DocumentImportItem",
+    "DocumentImport",
+    "TicCallStudyPlan",
+    "StudentAcademicRecord",
+    "DeliveryMode",
+    "AcademicProgram",
     "AIConfiguration",
     "AIPolicy",
     "AITemplate",

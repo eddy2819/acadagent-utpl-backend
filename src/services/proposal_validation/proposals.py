@@ -56,6 +56,7 @@ def case_for_edit(db, actor, cid):
     if not case:
         raise missing()
     if case.process_type != "proposal_validation" or case.current_status not in (
+        CaseFileStatus.DRAFT,
         CaseFileStatus.RECEIVED,
         CaseFileStatus.PENDING_INFORMATION,
     ):
@@ -349,7 +350,10 @@ def submit(db, actor, sid, profile_id):
         v.submitted_at = now
     s.submitted_at = s.updated_at = now
     s.review_status = SubmissionStatus.SUBMITTED
-    if case.current_status == CaseFileStatus.PENDING_INFORMATION:
+    if case.current_status in (
+        CaseFileStatus.DRAFT,
+        CaseFileStatus.PENDING_INFORMATION,
+    ):
         db.add(
             CaseFileStatusHistory(
                 case_file_id=case.id,

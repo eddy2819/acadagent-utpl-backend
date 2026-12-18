@@ -1,20 +1,23 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.core.constants import DEFAULT_LIMIT, DEFAULT_OFFSET
 from src.core.exceptions import (
+    AppError,
     DuplicateCourseError,
     DuplicateStudyPlanError,
     InvalidCourseCycleError,
     StudyPlanNotFoundError,
 )
 from src.db.transactions import write_transaction
+from src.models import AcademicProgram, DeliveryMode
 from src.models.study_plan import StudyPlan
 from src.models.study_plan_course import StudyPlanCourse
-from src.schemas.study_plan import StudyPlanCreate
+from src.schemas.study_plan import StudyPlanByIdCreate, StudyPlanCreate
 from src.schemas.study_plan_course import StudyPlanCourseCreateForPlan
 
 
@@ -32,14 +35,65 @@ def is_unique_violation(
     )
 
 
+class InvalidPlanCatalogError(AppError):
+    status_code = 422
+    code = "invalid_plan_catalog"
+    detail = "Revisa la carrera y modalidad. Deben estar activas y coincidir con el catálogo."
+
+
+def resolve_catalog(
+    session: Session, data: StudyPlanCreate | StudyPlanByIdCreate
+) -> tuple[UUID, UUID]:
+    if isinstance(data, StudyPlanByIdCreate):
+        program = session.get(AcademicProgram, data.program_id)
+        mode = session.get(DeliveryMode, data.delivery_mode_id)
+    else:
+        # Compatibilidad con clientes que aún crean planes por código y modalidad.
+        session.execute(
+            insert(AcademicProgram)
+            .values(code=data.program_code, name=data.program_name)
+            .on_conflict_do_nothing(index_elements=["code"])
+        )
+        program = session.scalar(
+            select(AcademicProgram).where(AcademicProgram.code == data.program_code)
+        )
+        if not program or program.name.casefold() != data.program_name.casefold():
+            raise InvalidPlanCatalogError()
+        session.execute(
+            insert(DeliveryMode)
+            .values(code="MODE_" + uuid4().hex.upper(), name=data.delivery_mode)
+            .on_conflict_do_nothing()
+        )
+        mode = session.scalar(
+            select(DeliveryMode).where(
+                func.lower(DeliveryMode.name) == func.lower(data.delivery_mode)
+            )
+        )
+    if not program or not mode or not program.is_active or not mode.is_active:
+        raise InvalidPlanCatalogError()
+    return program.id, mode.id
+
+
 def create_study_plan(
     session: Session,
-    data: StudyPlanCreate,
+    data: StudyPlanCreate | StudyPlanByIdCreate,
 ) -> StudyPlan:
-    study_plan = StudyPlan(**data.model_dump())
 
     try:
         with write_transaction(session):
+            program_id, mode_id = resolve_catalog(session, data)
+            fields = data.model_dump(
+                exclude={
+                    "program_code",
+                    "program_name",
+                    "delivery_mode",
+                    "program_id",
+                    "delivery_mode_id",
+                }
+            )
+            study_plan = StudyPlan(
+                program_id=program_id, delivery_mode_id=mode_id, **fields
+            )
             session.add(study_plan)
     except IntegrityError as error:
         if is_unique_violation(
@@ -60,15 +114,15 @@ def list_study_plans(
     limit: int = DEFAULT_LIMIT,
     program_code: str | None = None,
 ) -> list[StudyPlan]:
-    statement = select(StudyPlan)
+    statement = select(StudyPlan).join(StudyPlan.program).outerjoin(StudyPlan.mode)
 
     if program_code is not None:
-        statement = statement.where(StudyPlan.program_code == program_code)
+        statement = statement.where(AcademicProgram.code == program_code)
 
     statement = (
         statement.order_by(
-            StudyPlan.program_code,
-            StudyPlan.delivery_mode,
+            AcademicProgram.code,
+            DeliveryMode.name,
             StudyPlan.version,
             StudyPlan.id,
         )

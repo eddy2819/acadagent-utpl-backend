@@ -3,91 +3,80 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     CheckConstraint,
-    Date,
+    ForeignKey,
+    Index,
     SmallInteger,
     Text,
     UniqueConstraint,
-    Uuid,
+    text,
+    true,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db.base import Base
+from src.models.academic_base import Timestamps
+from src.models.academic_program import AcademicProgram
+from src.models.delivery_mode import DeliveryMode
 
 
-class StudyPlan(Base):
+class StudyPlan(Timestamps, Base):
     __tablename__ = "study_plans"
-
     __table_args__ = (
         UniqueConstraint(
-            "program_code",
-            "delivery_mode",
+            "program_id",
+            "delivery_mode_id",
             "version",
             name="uq_study_plans_program_mode_version",
+        ),
+        Index(
+            "uq_study_plan_unknown_mode",
+            "program_id",
+            "version",
+            unique=True,
+            postgresql_where=text("delivery_mode_id IS NULL"),
         ),
         CheckConstraint(
             "valid_until IS NULL OR valid_until >= valid_from",
             name="ck_study_plans_validity",
         ),
         CheckConstraint(
-            "length(trim(program_code)) > 0",
-            name="ck_study_plans_program_code_not_blank",
+            "admission_until IS NULL OR admission_from IS NULL OR admission_until >= admission_from",
+            name="ck_plan_admission_dates",
         ),
         CheckConstraint(
-            "length(trim(program_name)) > 0",
-            name="ck_study_plans_program_name_not_blank",
-        ),
-        CheckConstraint(
-            "length(trim(version)) > 0",
-            name="ck_study_plans_version_not_blank",
-        ),
-        CheckConstraint(
-            "delivery_mode IS NULL OR length(trim(delivery_mode)) > 0",
-            name="ck_study_plans_delivery_mode_not_blank",
+            "length(trim(version)) > 0", name="ck_study_plans_version_not_blank"
         ),
         CheckConstraint(
             "cycle_count IS NULL OR cycle_count > 0",
             name="ck_study_plans_cycle_count_positive",
         ),
     )
-
-    id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True),
-        primary_key=True,
-        default=uuid4,
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    program_id: Mapped[UUID] = mapped_column(
+        ForeignKey("academic_programs.id", ondelete="RESTRICT")
     )
-
-    program_code: Mapped[str] = mapped_column(
-        Text,
-        nullable=False,
+    # Las mallas históricas pueden carecer de modalidad documentada.
+    delivery_mode_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("delivery_modes.id", ondelete="RESTRICT"), index=True
     )
+    version: Mapped[str] = mapped_column(Text)
+    cycle_count: Mapped[int | None] = mapped_column(SmallInteger)
+    valid_from: Mapped[date]
+    valid_until: Mapped[date | None]
+    admission_from: Mapped[date | None]
+    admission_until: Mapped[date | None]
+    is_active: Mapped[bool] = mapped_column(server_default=true())
+    program: Mapped[AcademicProgram] = relationship(lazy="selectin")
+    mode: Mapped[DeliveryMode | None] = relationship(lazy="selectin")
 
-    program_name: Mapped[str] = mapped_column(
-        Text,
-        nullable=False,
-    )
+    @property
+    def program_code(self) -> str:
+        return self.program.code
 
-    version: Mapped[str] = mapped_column(
-        Text,
-        nullable=False,
-    )
+    @property
+    def program_name(self) -> str:
+        return self.program.name
 
-    # Temporalmente opcional para conservar registros anteriores.
-    delivery_mode: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    cycle_count: Mapped[int | None] = mapped_column(
-        SmallInteger,
-        nullable=True,
-    )
-
-    valid_from: Mapped[date] = mapped_column(
-        Date,
-        nullable=False,
-    )
-
-    valid_until: Mapped[date | None] = mapped_column(
-        Date,
-        nullable=True,
-    )
+    @property
+    def delivery_mode(self) -> str | None:
+        return self.mode.name if self.mode else None

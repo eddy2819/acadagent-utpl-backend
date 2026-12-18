@@ -27,6 +27,7 @@ class DocumentVersion(Base):
     __tablename__ = "document_versions"
 
     __table_args__ = (
+        UniqueConstraint("id", "uploaded_by", name="uq_document_version_owner"),
         UniqueConstraint(
             "document_id",
             "version_number",

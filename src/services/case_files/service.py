@@ -43,7 +43,9 @@ def create_case_file(
             applicant_id=applicant.id,
             target_study_plan_id=study_plan.id,
             process_type=data.process_type,
-            current_status=CaseFileStatus.RECEIVED,
+            current_status=CaseFileStatus.DRAFT
+            if data.process_type == "proposal_validation"
+            else CaseFileStatus.RECEIVED,
         )
 
         session.add(case_file)
