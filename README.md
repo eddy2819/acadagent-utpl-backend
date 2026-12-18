@@ -13,6 +13,36 @@ Backend para la homologación de asignaturas y la validación de propuestas TIC.
 docker compose up -d --build
 ```
 
+## Frontend y CORS
+
+La URL base del backend para el frontend local es `http://localhost:8000/api/v1`.
+Configura en `.env` los origenes permitidos como una lista JSON:
+
+```dotenv
+CORS_ALLOWED_ORIGINS='["http://localhost:5173","http://localhost:3000","http://127.0.0.1:5173","http://127.0.0.1:3000"]'
+```
+
+Cada origen incluye protocolo, host y puerto, sin rutas ni barra final.
+En produccion, reemplaza estos valores por el origen HTTPS de tu frontend.
+Si la lista esta vacia, no se habilita acceso desde otros origenes.
+Despues de cambiar `.env`, recrea el backend para aplicar las variables:
+
+```powershell
+docker compose up -d --no-deps --force-recreate backend
+```
+
+El login devuelve `access_token`. Envia ese token en las siguientes peticiones:
+
+```javascript
+const response = await fetch("http://localhost:8000/api/v1/auth/me", {
+  headers: { Authorization: `Bearer ${accessToken}` },
+});
+```
+
+La autenticacion usa Bearer; no requiere `credentials: "include"` ni cookies.
+Para enviar JSON, agrega `Content-Type: application/json`. Para subir archivos
+con `FormData`, deja que el navegador establezca `Content-Type`.
+
 ## Servicios locales
 
 | Servicio | Dirección |

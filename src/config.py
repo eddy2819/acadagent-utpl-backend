@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     app_debug: bool = False
 
+    cors_allowed_origins: list[str] = Field(default_factory=list)
+
     log_level: Literal[
         "DEBUG",
         "INFO",

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.v1.router import router
 from src.config import get_settings
@@ -17,6 +18,14 @@ app = FastAPI(
 )
 
 register_error_handlers(app)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Content-Disposition", "X-Request-ID"],
+)
 app.include_router(
     router,
     prefix=API_V1_PREFIX,
