@@ -25,8 +25,10 @@ from src.models import (
     Submission,
     SubmissionDocument,
     SubmissionIssue,
+    TicProposalDocument,
 )
 from src.services.case_files.service import get_own_case_file
+from src.services.proposal_validation.common import TicError
 
 
 def _audit(
@@ -226,6 +228,19 @@ def detach_version(
             is not None
         ):
             raise AttachmentReferencedError()
+
+        linked_proposal = session.scalar(
+            select(TicProposalDocument.proposal_version_id).where(
+                TicProposalDocument.submission_id == submission_id,
+                TicProposalDocument.document_version_id == version_id,
+            )
+        )
+
+        if linked_proposal is not None:
+            raise TicError(
+                "document_in_use",
+                "El documento está asociado a una propuesta.",
+            )
         session.delete(link)
         draft.updated_at = func.now()
         _audit(session, user_id, draft, "submission.document_detached", version_id)

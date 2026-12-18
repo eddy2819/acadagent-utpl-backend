@@ -16,7 +16,8 @@ from src.schemas.tic_survey_version import SurveyDefinition
 from src.schemas.tic_workflow import ProfileDetail
 from src.services.tic_surveys.validator import validate_survey_answers
 
-from .common import TicError, active_call, audit, invalid, missing
+from .common import TicError, audit, invalid, missing
+from .eligibility import require_eligible
 from .privacy import KEY_VERSION, decrypt, encrypt
 
 DOMAIN_FIELDS = {
@@ -165,7 +166,9 @@ def create(db, actor, data=None, source_id=None):
     if source and source.status != Status.SUBMITTED:
         raise TicError("profile_not_current", "Selecciona el perfil vigente.")
     base = source or data
-    call = active_call(db, base.tic_call_id)
+    if base is None:
+        raise invalid("Indica los datos del perfil o un perfil de origen.")
+    call = require_eligible(db, base.tic_call_id, base.study_plan_id)
     if not db.get(StudyPlan, base.study_plan_id):
         raise invalid("Plan de estudios inexistente.")
     latest = db.scalar(history(actor, call.id).limit(1))
@@ -205,7 +208,7 @@ def update(db, actor, pid, patch=None):
     p = owned(db, actor, pid)
     if p.status != Status.DRAFT:
         raise TicError("profile_locked", "El perfil presentado es inmutable.")
-    active_call(db, p.tic_call_id)
+    require_eligible(db, p.tic_call_id, p.study_plan_id)
     if patch:
         if patch.academic_answers is not None:
             p.academic_answers = AcademicAnswersV1.model_validate(

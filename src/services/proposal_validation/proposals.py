@@ -31,6 +31,7 @@ from src.schemas.tic_workflow import ProposalVersionDetail
 from src.services.submissions.service import get_submission
 
 from .common import TicError, active_call, audit, invalid, missing
+from .eligibility import require_eligible
 from .profiles import lock_student
 
 CHILDREN = {
@@ -82,8 +83,8 @@ def get(db, actor, pid):
 
 
 def create(db, actor, data):
-    case_for_edit(db, actor, data.case_file_id)
-    active_call(db, data.tic_call_id)
+    case = case_for_edit(db, actor, data.case_file_id)
+    require_eligible(db, data.tic_call_id, case.target_study_plan_id)
     p = Proposal(**data.model_dump())
     db.add(p)
     db.flush()
@@ -110,9 +111,8 @@ def detail(db, v):
         )
         for name, model in CHILDREN.items()
     }
-    return ProposalVersionDetail(
-        **TicProposalVersionRead.model_validate(v).model_dump(), **items
-    )
+    version = TicProposalVersionRead.model_validate(v).model_dump()
+    return ProposalVersionDetail.model_validate({**version, **items})
 
 
 def check_domain(db, did):
@@ -155,7 +155,7 @@ def save(db, actor, pid, data, version_id=None):
     p = get(db, actor, pid)
     if p.case_file_id != case.id:
         raise invalid("La propuesta pertenece a otro expediente.")
-    active_call(db, p.tic_call_id)
+    require_eligible(db, p.tic_call_id, case.target_study_plan_id)
     if data.domain_id:
         check_domain(db, data.domain_id)
     ctx = db.get(TicContext, submission.id)
@@ -271,7 +271,7 @@ def submit(db, actor, sid, profile_id):
     ctx = db.get(TicContext, sid)
     if not ctx:
         raise invalid("Agrega propuestas a esta entrega.")
-    active_call(db, ctx.tic_call_id)
+    require_eligible(db, ctx.tic_call_id, case.target_study_plan_id)
     previous = db.scalar(
         select(Submission)
         .where(
