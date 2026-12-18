@@ -9,7 +9,7 @@ from src.api.dependencies import (
     DatabaseSession,
 )
 from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
-from src.schemas.study_plan import StudyPlanCreate, StudyPlanRead
+from src.schemas.study_plan import StudyPlanByIdCreate, StudyPlanCreate, StudyPlanRead
 from src.schemas.study_plan_course import (
     StudyPlanCourseCreateForPlan,
     StudyPlanCourseRead,
@@ -39,7 +39,7 @@ ProgramCodeFilter = Annotated[
     status_code=status.HTTP_201_CREATED,
 )
 def create_plan(
-    data: StudyPlanCreate,
+    data: StudyPlanCreate | StudyPlanByIdCreate,
     session: DatabaseSession,
     editor: CatalogEditor,
 ) -> StudyPlanRead:

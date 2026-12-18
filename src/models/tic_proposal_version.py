@@ -21,6 +21,7 @@ from src.db.base import Base
 class TicProposalVersion(Base):
     __tablename__ = "tic_proposal_versions"
     __table_args__ = (
+        UniqueConstraint("id", "submission_id", name="uq_proposal_version_submission"),
         ForeignKeyConstraint(
             ["proposal_id", "case_file_id", "tic_call_id"],
             [

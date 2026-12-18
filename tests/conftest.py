@@ -14,7 +14,7 @@ from src.db.base import Base
 from src.db.session import get_engine, get_session
 from src.integrations.minio_client import get_minio_client
 from src.main import app
-from src.models import CaseFile, StudyPlan, User
+from src.models import AcademicProgram, CaseFile, StudyPlan, User
 from src.services.auth.security import create_access_token
 from src.services.documents import service as storage
 
@@ -47,11 +47,16 @@ def pdf_environment(monkeypatch):
                         id=uid, email=f"{uid}@example.org", password_hash="test-only"
                     )
                 )
+            program_id = uuid4()
+            conn.execute(
+                AcademicProgram.__table__.insert().values(
+                    id=program_id, code="TI", name="TI"
+                )
+            )
             conn.execute(
                 StudyPlan.__table__.insert().values(
                     id=plan,
-                    program_code="TI",
-                    program_name="TI",
+                    program_id=program_id,
                     version="1",
                     valid_from=date(2026, 1, 1),
                 )
