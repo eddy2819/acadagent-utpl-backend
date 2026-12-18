@@ -18,7 +18,11 @@ from src.models import AcademicProgram, DeliveryMode
 from src.models.study_plan import StudyPlan
 from src.models.study_plan_course import StudyPlanCourse
 from src.schemas.study_plan import StudyPlanByIdCreate, StudyPlanCreate
-from src.schemas.study_plan_course import StudyPlanCourseCreateForPlan
+from src.schemas.study_plan_course import (
+    StudyPlanCourseBulkCreate,
+    StudyPlanCourseBulkRead,
+    StudyPlanCourseCreateForPlan,
+)
 
 
 def is_unique_violation(
@@ -145,27 +149,54 @@ def get_study_plan(
     return study_plan
 
 
+def _get_study_plan_for_update(
+    session: Session,
+    study_plan_id: UUID,
+) -> StudyPlan:
+    """Obtiene y bloquea la malla durante una operación de escritura."""
+
+    study_plan = session.scalar(
+        select(StudyPlan).where(StudyPlan.id == study_plan_id).with_for_update()
+    )
+
+    if study_plan is None:
+        raise StudyPlanNotFoundError()
+
+    return study_plan
+
+
+def _validate_course_cycle(
+    study_plan: StudyPlan,
+    course: StudyPlanCourseCreateForPlan,
+) -> None:
+    """Comprueba que el ciclo pertenezca a la malla curricular."""
+
+    if (
+        course.cycle is not None
+        and study_plan.cycle_count is not None
+        and course.cycle > study_plan.cycle_count
+    ):
+        raise InvalidCourseCycleError()
+
+
 def create_study_plan_course(
     session: Session,
     study_plan_id: UUID,
     data: StudyPlanCourseCreateForPlan,
 ) -> StudyPlanCourse:
+    """Registra una asignatura en una malla curricular."""
+
     try:
         with write_transaction(session):
-            # Bloquea la malla durante la validación e inserción.
-            study_plan = session.scalar(
-                select(StudyPlan).where(StudyPlan.id == study_plan_id).with_for_update()
+            study_plan = _get_study_plan_for_update(
+                session=session,
+                study_plan_id=study_plan_id,
             )
 
-            if study_plan is None:
-                raise StudyPlanNotFoundError()
-
-            if (
-                data.cycle is not None
-                and study_plan.cycle_count is not None
-                and data.cycle > study_plan.cycle_count
-            ):
-                raise InvalidCourseCycleError()
+            _validate_course_cycle(
+                study_plan=study_plan,
+                course=data,
+            )
 
             course = StudyPlanCourse(
                 study_plan_id=study_plan.id,
@@ -173,6 +204,7 @@ def create_study_plan_course(
             )
 
             session.add(course)
+
     except IntegrityError as error:
         if is_unique_violation(
             error,
@@ -183,7 +215,90 @@ def create_study_plan_course(
         raise
 
     session.refresh(course)
+
     return course
+
+
+def create_study_plan_courses_bulk(
+    session: Session,
+    study_plan_id: UUID,
+    data: StudyPlanCourseBulkCreate,
+) -> StudyPlanCourseBulkRead:
+    """Registra múltiples asignaturas en una única transacción."""
+
+    try:
+        with write_transaction(session):
+            study_plan = _get_study_plan_for_update(
+                session=session,
+                study_plan_id=study_plan_id,
+            )
+
+            for course in data.courses:
+                _validate_course_cycle(
+                    study_plan=study_plan,
+                    course=course,
+                )
+
+            requested_codes = [course.code for course in data.courses]
+
+            existing_courses = session.scalars(
+                select(StudyPlanCourse).where(
+                    StudyPlanCourse.study_plan_id == study_plan.id,
+                    StudyPlanCourse.code.in_(requested_codes),
+                )
+            ).all()
+
+            existing_by_code = {course.code: course for course in existing_courses}
+
+            courses_to_create: list[StudyPlanCourse] = []
+            skipped_codes: list[str] = []
+
+            for course in data.courses:
+                existing = existing_by_code.get(course.code)
+
+                course_data = course.model_dump()
+
+                if existing is not None:
+                    has_conflict = any(
+                        getattr(existing, field) != value
+                        for field, value in course_data.items()
+                    )
+
+                    if has_conflict:
+                        raise DuplicateCourseError()
+
+                    skipped_codes.append(course.code)
+                    continue
+
+                courses_to_create.append(
+                    StudyPlanCourse(
+                        study_plan_id=study_plan.id,
+                        **course_data,
+                    )
+                )
+
+            if courses_to_create:
+                session.add_all(courses_to_create)
+                session.flush()
+
+            result = StudyPlanCourseBulkRead(
+                study_plan_id=study_plan_id,
+                received=len(data.courses),
+                created=len(courses_to_create),
+                skipped=len(skipped_codes),
+                skipped_codes=skipped_codes,
+            )
+
+    except IntegrityError as error:
+        if is_unique_violation(
+            error,
+            "uq_study_plan_courses_study_plan_code",
+        ):
+            raise DuplicateCourseError() from None
+
+        raise
+
+    return result
 
 
 def list_study_plan_courses(

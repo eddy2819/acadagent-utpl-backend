@@ -228,7 +228,6 @@ def detach_version(
             is not None
         ):
             raise AttachmentReferencedError()
-
         linked_proposal = session.scalar(
             select(TicProposalDocument.proposal_version_id).where(
                 TicProposalDocument.submission_id == submission_id,

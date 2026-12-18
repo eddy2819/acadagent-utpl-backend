@@ -11,12 +11,15 @@ from src.api.dependencies import (
 from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
 from src.schemas.study_plan import StudyPlanByIdCreate, StudyPlanCreate, StudyPlanRead
 from src.schemas.study_plan_course import (
+    StudyPlanCourseBulkCreate,
+    StudyPlanCourseBulkRead,
     StudyPlanCourseCreateForPlan,
     StudyPlanCourseRead,
 )
 from src.services.academic_catalog.service import (
     create_study_plan,
     create_study_plan_course,
+    create_study_plan_courses_bulk,
     get_study_plan,
     list_study_plan_courses,
     list_study_plans,
@@ -122,3 +125,27 @@ def list_courses(
     )
 
     return [StudyPlanCourseRead.model_validate(course) for course in courses]
+
+
+@routerStudyPlans.post(
+    "/{study_plan_id}/courses/bulk",
+    response_model=StudyPlanCourseBulkRead,
+    status_code=status.HTTP_200_OK,
+    summary="Carga masiva de asignaturas",
+    description=(
+        "Registra múltiples asignaturas en una malla curricular "
+        "mediante una única transacción. Omite asignaturas idénticas "
+        "y cancela la operación si encuentra datos incompatibles."
+    ),
+)
+def create_courses_bulk(
+    study_plan_id: UUID,
+    data: StudyPlanCourseBulkCreate,
+    session: DatabaseSession,
+    editor: CatalogEditor,
+) -> StudyPlanCourseBulkRead:
+    return create_study_plan_courses_bulk(
+        session=session,
+        study_plan_id=study_plan_id,
+        data=data,
+    )
