@@ -106,27 +106,6 @@ def create_course(
     return StudyPlanCourseRead.model_validate(course)
 
 
-@routerStudyPlans.get(
-    "/{study_plan_id}/courses",
-    response_model=list[StudyPlanCourseRead],
-)
-def list_courses(
-    study_plan_id: UUID,
-    session: DatabaseSession,
-    user: CurrentUser,
-    offset: Offset = DEFAULT_OFFSET,
-    limit: Limit = DEFAULT_LIMIT,
-) -> list[StudyPlanCourseRead]:
-    courses = list_study_plan_courses(
-        session=session,
-        study_plan_id=study_plan_id,
-        offset=offset,
-        limit=limit,
-    )
-
-    return [StudyPlanCourseRead.model_validate(course) for course in courses]
-
-
 @routerStudyPlans.post(
     "/{study_plan_id}/courses/bulk",
     response_model=StudyPlanCourseBulkRead,
@@ -149,3 +128,24 @@ def create_courses_bulk(
         study_plan_id=study_plan_id,
         data=data,
     )
+
+
+@routerStudyPlans.get(
+    "/{study_plan_id}/courses",
+    response_model=list[StudyPlanCourseRead],
+)
+def list_courses(
+    study_plan_id: UUID,
+    session: DatabaseSession,
+    user: CurrentUser,
+    offset: Offset = DEFAULT_OFFSET,
+    limit: Limit = DEFAULT_LIMIT,
+) -> list[StudyPlanCourseRead]:
+    courses = list_study_plan_courses(
+        session=session,
+        study_plan_id=study_plan_id,
+        offset=offset,
+        limit=limit,
+    )
+
+    return [StudyPlanCourseRead.model_validate(course) for course in courses]
