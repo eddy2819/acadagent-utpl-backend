@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     jwt_algorithm: Literal["HS256"] = "HS256"
     jwt_access_token_expire_minutes: int = Field(
-        default=30,
+        default=1440,
         gt=0,
     )
 

@@ -51,6 +51,15 @@ from src.services.proposal_validation.common import (
 )
 from src.services.proposal_validation.configuration import configuration
 from src.services.submissions.service import get_submission
+from src.schemas.curriculum_context import (
+    StudentCurriculumContextRead,
+    SubmissionCurriculumContextRead,
+)
+
+from src.services.proposal_validation.curriculum_context import (
+    CurriculumContextService,
+)
+
 
 router = APIRouter(tags=["TIC"])
 
@@ -394,12 +403,25 @@ def submit_delivery(
 ):
     """Presenta la entrega TIC y congela sus versiones y adjuntos."""
     with transaction(db):
-        return proposals.submit(
+                return proposals.submit(
             db,
             user.id,
             submission_id,
+
             data.profile_id if data else None,
-            academic_confirmed=data.academic_confirmed if data else False,
+
+            academic_confirmed=(
+                data.academic_confirmed
+                if data
+                else False
+            ),
+
+            # pyrefly: ignore[unexpected-keyword]
+            itinerary=(
+                data.itinerary
+                if data
+                else None
+            ),
         )
 
 
@@ -424,4 +446,42 @@ def delivery_detail(submission_id: UUID, db: DatabaseSession, user: Student):
         academic_snapshot=context.academic_snapshot,
         academic_confirmed_at=context.academic_confirmed_at,
         versions=versions,
+    )
+
+
+@router.get(
+    "/tic/curriculum-context/me",
+    response_model=StudentCurriculumContextRead,
+    summary="Consultar contexto curricular del estudiante",
+)
+def get_student_curriculum_context(
+    db: DatabaseSession,
+    user: Student,
+    study_plan_id: UUID | None = None,
+    itinerary: int | None = None,
+) -> StudentCurriculumContextRead:
+    service = CurriculumContextService(db)
+
+    return service.student_context(
+        student_id=user.id,
+        plan_id=study_plan_id,
+        itinerary=itinerary,
+    )
+
+
+@router.get(
+    "/submissions/{submission_id}/curriculum-context",
+    response_model=SubmissionCurriculumContextRead,
+    summary="Consultar contexto curricular histórico",
+)
+def get_submission_curriculum_context(
+    submission_id: UUID,
+    db: DatabaseSession,
+    user: Student,
+) -> SubmissionCurriculumContextRead:
+    service = CurriculumContextService(db)
+
+    return service.submission_context(
+        student_id=user.id,
+        submission_id=submission_id,
     )

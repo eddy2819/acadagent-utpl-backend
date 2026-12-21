@@ -13,6 +13,11 @@ from src.services.academic_catalog.registry import enabled_plans
 
 from .configuration import configuration
 from .eligibility import available
+from src.enums import CurriculumVerificationState
+
+from src.services.proposal_validation.curriculum_context import (
+    CurriculumContextService,
+)
 
 
 def choose(options, requested, field, invalidated):
@@ -139,8 +144,64 @@ class AcademicContextService:
         for field, selection in fields.items():
             if not selection.options:
                 reasons.append("no_" + field + "_available")
+
+                student_record = None
+
+        curriculum_verification_status = (
+            CurriculumVerificationState.UNVERIFIED
+        )
+
+        available_itineraries = []
+
+        if selected_plan is not None:
+            context_service = CurriculumContextService(db)
+
+            student_record = context_service.student_record(
+                actor,
+                selected_plan.id,
+            )
+
+            detail = context_service.curricula.detail(
+                selected_plan.id
+            )
+
+            verification = context_service.verification.inspect(
+                selected_plan.id,
+                curriculum=detail,
+            )
+
+            curriculum_verification_status = (
+                verification.verification_status
+            )
+
+            available_itineraries = (
+                detail.available_itineraries
+            )
         return AcademicContextRead(
             **fields,
+                        verification_status=(
+                student_record.verification_status
+                if student_record
+                else "unverified"
+            ),
+
+            curriculum_verification_status=(
+                curriculum_verification_status
+            ),
+
+            available_itineraries=available_itineraries,
+
+            current_cycle=(
+                student_record.current_cycle
+                if student_record
+                else None
+            ),
+
+            academic_record_id=(
+                student_record.record_id
+                if student_record
+                else None
+            ),
             curriculum=curriculum(db, selected_plan) if selected_plan else None,
             survey={
                 "available": survey is not None,

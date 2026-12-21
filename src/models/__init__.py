@@ -82,6 +82,7 @@ from src.models.tool_call import ToolCall
 from src.models.user import User
 from src.models.user_role import UserRoleAssignment
 from src.models.verified_citation import VerifiedCitation
+from src.models.curriculum_review import CurriculumReview
 
 __all__ = [
     "CoursePrerequisite",
@@ -168,4 +169,5 @@ __all__ = [
     "User",
     "UserRoleAssignment",
     "VerifiedCitation",
+    "CurriculumReview",
 ]

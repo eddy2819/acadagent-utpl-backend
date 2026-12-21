@@ -48,12 +48,20 @@ class ProposalVersionDetail(TicProposalVersionRead):
 
 
 class SubmitDelivery(BaseModel):
-    """El estudiante puede seleccionar expresamente su perfil vigente."""
+    """Presentación de propuestas y contexto académico."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
     profile_id: UUID | None = None
+
     academic_confirmed: StrictBool = False
 
+    itinerary: int | None = Field(
+        default=None,
+        ge=1,
+    )
 
 class DeliveryDetail(BaseModel):
     submission: SubmissionRead

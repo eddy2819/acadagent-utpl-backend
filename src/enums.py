@@ -132,3 +132,23 @@ class ProposalDocumentRole(StrEnum):
     ANNEX = "annex"
     EVIDENCE = "evidence"
     REFERENCE = "reference"
+
+
+class CurriculumReviewStatus(StrEnum):
+    REFERENCE = "reference"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+
+
+class CurriculumVerificationState(StrEnum):
+    UNVERIFIED = "unverified"
+    REFERENCE = "reference"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    OUTDATED = "outdated"
+    SOURCE_EXPIRED = "source_expired"
+
+
+class CurriculumUsage(StrEnum):
+    PRIMARY = "primary"
+    REFERENCE = "reference"
