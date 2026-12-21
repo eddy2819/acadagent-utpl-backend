@@ -1,0 +1,110 @@
+"""Central entry point for AI runtime configuration."""
+
+from functools import lru_cache
+from typing import Mapping
+
+from src.ai.configuration.defaults import (
+    AIDefaultConfigurationFactory,
+    get_ai_default_factory,
+    get_default_ai_configurations,
+)
+
+from src.ai.configuration.registry import (
+    AIProviderRegistry,
+    get_ai_provider_registry,
+)
+
+from src.ai.configuration.validators import (
+    AIConfigurationValidator,
+)
+
+from src.ai.exceptions import (
+    AIConfigurationNotFoundError,
+)
+
+from src.enums import (
+    AIConfigurationCode,
+)
+
+from src.schemas.ai_provider import (
+    AIProviderListRead,
+)
+from src.schemas.ai_runtime import (
+    AIGovernanceConfiguration,
+    AIRuntimeConfiguration,
+    RAGRuntimeConfiguration,
+)
+
+
+class AIRuntime:
+    def __init__(
+        self,
+        registry: AIProviderRegistry,
+        factory: AIDefaultConfigurationFactory,
+        configurations: Mapping[
+            AIConfigurationCode,
+            AIRuntimeConfiguration,
+        ],
+    ):
+        self._registry = registry
+
+        self._factory = factory
+
+        self._configurations = configurations
+
+        self._validator = AIConfigurationValidator(
+            registry
+        )
+
+    def configuration(
+        self,
+        code: AIConfigurationCode,
+    ) -> AIRuntimeConfiguration:
+        configuration = self._configurations.get(
+            code
+        )
+
+        if configuration is None:
+            raise AIConfigurationNotFoundError(
+                f"Configuración inexistente: {code.value}."
+            )
+
+        return configuration
+
+    def require_configured_provider(
+        self,
+        code: AIConfigurationCode,
+    ) -> AIRuntimeConfiguration:
+        configuration = self.configuration(code)
+
+        return self._validator.validate(
+            configuration,
+            require_enabled=True,
+        )
+
+    def providers(self) -> AIProviderListRead:
+        return self._registry.list_providers()
+
+    def configurations(
+        self,
+    ) -> tuple[AIRuntimeConfiguration, ...]:
+        return tuple(
+            self._configurations.values()
+        )
+
+    def rag(self) -> RAGRuntimeConfiguration:
+        return self._factory.rag()
+
+    def governance(self) -> AIGovernanceConfiguration:
+        return self._factory.governance()
+
+
+@lru_cache
+def get_ai_runtime() -> AIRuntime:
+    return AIRuntime(
+        registry=get_ai_provider_registry(),
+
+        factory=get_ai_default_factory(),
+
+        configurations=get_default_ai_configurations(),
+    )

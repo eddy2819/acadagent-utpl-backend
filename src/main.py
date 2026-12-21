@@ -6,8 +6,10 @@ from src.config import get_settings
 from src.core.constants import API_V1_PREFIX
 from src.core.exception_handlers import ErrorResponse, register_error_handlers
 from src.core.logging import configure_logging
+from src.ai.configuration.runtime import get_ai_runtime
 
 settings = get_settings()
+ai_runtime = get_ai_runtime()
 configure_logging(settings.log_level)
 
 app = FastAPI(

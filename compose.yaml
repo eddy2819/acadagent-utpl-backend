@@ -23,7 +23,98 @@ services:
       MINIO_SECURE: ${MINIO_SECURE:?Define MINIO_SECURE en .env}
       MINIO_BUCKET: ${MINIO_BUCKET:?Define MINIO_BUCKET en .env}
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:?Define OLLAMA_CHAT_MODEL en .env}
-      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:?Define OLLAMA_EMBEDDING_MODEL en .env}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:?Define OLLAMA_EMBEDDING_MODEL en .env} # ====================================================
+      # Artificial intelligence
+      # ====================================================
+
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_CLOUD_ENABLED: ${AI_CLOUD_ENABLED:-false}
+      AI_LOCAL_ENABLED: ${AI_LOCAL_ENABLED:-true}
+
+      AI_DEFAULT_TIMEOUT_MS: ${AI_DEFAULT_TIMEOUT_MS:-120000}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_MAX_CONCURRENT_REQUESTS: ${AI_MAX_CONCURRENT_REQUESTS:-4}
+
+      AI_WORKFLOW_VERSION: ${AI_WORKFLOW_VERSION:-1.0.0}
+
+      # ====================================================
+      # Google Gemini
+      # ====================================================
+
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+
+      # ====================================================
+      # Orchestrator
+      # ====================================================
+
+      AI_ORCHESTRATOR_PROVIDER: ${AI_ORCHESTRATOR_PROVIDER:-google}
+      AI_ORCHESTRATOR_MODEL: ${AI_ORCHESTRATOR_MODEL:-gemini-3.5-flash-lite}
+
+      AI_ORCHESTRATOR_TIMEOUT_MS: ${AI_ORCHESTRATOR_TIMEOUT_MS:-30000}
+      AI_ORCHESTRATOR_MAX_OUTPUT_TOKENS: ${AI_ORCHESTRATOR_MAX_OUTPUT_TOKENS:-2048}
+
+      # ====================================================
+      # Course equivalency
+      # ====================================================
+
+      AI_HOMOLOGATION_PROVIDER: ${AI_HOMOLOGATION_PROVIDER:-google}
+      AI_HOMOLOGATION_MODEL: ${AI_HOMOLOGATION_MODEL:-gemini-3.8-flash}
+
+      AI_HOMOLOGATION_TIMEOUT_MS: ${AI_HOMOLOGATION_TIMEOUT_MS:-120000}
+      AI_HOMOLOGATION_MAX_OUTPUT_TOKENS: ${AI_HOMOLOGATION_MAX_OUTPUT_TOKENS:-8192}
+
+      # ====================================================
+      # TIC validation
+      # ====================================================
+
+      AI_TIC_PROVIDER: ${AI_TIC_PROVIDER:-google}
+      AI_TIC_MODEL: ${AI_TIC_MODEL:-gemini-3.8-flash}
+
+      AI_TIC_TIMEOUT_MS: ${AI_TIC_TIMEOUT_MS:-120000}
+      AI_TIC_MAX_OUTPUT_TOKENS: ${AI_TIC_MAX_OUTPUT_TOKENS:-8192}
+
+      # ====================================================
+      # Document processing
+      # ====================================================
+
+      AI_DOCUMENT_PROVIDER: ${AI_DOCUMENT_PROVIDER:-ollama}
+      AI_DOCUMENT_TIMEOUT_MS: ${AI_DOCUMENT_TIMEOUT_MS:-180000}
+      AI_DOCUMENT_MAX_OUTPUT_TOKENS: ${AI_DOCUMENT_MAX_OUTPUT_TOKENS:-4096}
+
+      # ====================================================
+      # Embeddings
+      # ====================================================
+
+      AI_EMBEDDING_PROVIDER: ${AI_EMBEDDING_PROVIDER:-ollama}
+      AI_EMBEDDING_TIMEOUT_MS: ${AI_EMBEDDING_TIMEOUT_MS:-60000}
+      AI_EMBEDDING_BATCH_SIZE: ${AI_EMBEDDING_BATCH_SIZE:-16}
+
+      # ====================================================
+      # RAG
+      # ====================================================
+
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+
+      RAG_TOP_K: ${RAG_TOP_K:-8}
+      RAG_CHUNK_SIZE: ${RAG_CHUNK_SIZE:-700}
+      RAG_CHUNK_OVERLAP: ${RAG_CHUNK_OVERLAP:-100}
+
+      RAG_PREPROCESSING_VERSION: ${RAG_PREPROCESSING_VERSION:-1.0.0}
+
+      # ====================================================
+      # Privacy and governance
+      # ====================================================
+
+      AI_ANONYMIZE_INPUTS: ${AI_ANONYMIZE_INPUTS:-true}
+      AI_REQUIRE_EVIDENCE: ${AI_REQUIRE_EVIDENCE:-true}
+      AI_REQUIRE_HUMAN_REVIEW: ${AI_REQUIRE_HUMAN_REVIEW:-true}
+
+      # ====================================================
+      # Observability
+      # ====================================================
+
+      AI_TRACK_USAGE: ${AI_TRACK_USAGE:-true}
+      AI_TRACK_COSTS: ${AI_TRACK_COSTS:-true}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       TIC_PROFILE_KEY: ${TIC_PROFILE_KEY:-}
       JWT_ALGORITHM: ${JWT_ALGORITHM:?Define JWT_ALGORITHM en .env}
@@ -71,7 +162,7 @@ services:
       - pg_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: [ "CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\"" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -94,7 +185,7 @@ services:
   minio:
     image: quay.io/minio/aistor/minio:latest
 
-    command: ["minio", "server", "/data", "--console-address", ":9001", "--license", "/minio.license"]
+    command: [ "minio", "server", "/data", "--console-address", ":9001", "--license", "/minio.license" ]
 
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Define MINIO_ROOT_USER en .env}

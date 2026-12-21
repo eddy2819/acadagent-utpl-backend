@@ -152,3 +152,153 @@ class CurriculumVerificationState(StrEnum):
 class CurriculumUsage(StrEnum):
     PRIMARY = "primary"
     REFERENCE = "reference"
+
+
+
+# ==========================================================
+# Artificial intelligence providers
+# ==========================================================
+
+
+class AIProvider(StrEnum):
+    GOOGLE = "google"
+    OLLAMA = "ollama"
+
+
+class AIExecutionMode(StrEnum):
+    LOCAL = "local"
+    CLOUD = "cloud"
+
+
+class AIModelType(StrEnum):
+    GENERATIVE = "generative"
+    EMBEDDING = "embedding"
+
+
+# ==========================================================
+# Configuration roles
+# ==========================================================
+
+
+class AIConfigurationCode(StrEnum):
+    ORCHESTRATOR = "ORCHESTRATOR"
+
+    HOMOLOGATION = "HOMOLOGATION"
+
+    TIC_VALIDATION = "TIC_VALIDATION"
+
+    DOCUMENT_EXTRACTION = "DOCUMENT_EXTRACTION"
+
+    EMBEDDINGS = "EMBEDDINGS"
+
+
+# ==========================================================
+# Agents
+# ==========================================================
+
+
+class AIAgent(StrEnum):
+    ORCHESTRATOR = "orchestrator"
+
+    COURSE_EQUIVALENCY = "course_equivalency"
+
+    TIC_VALIDATION = "proposal_validation"
+
+
+# ==========================================================
+# Model capabilities
+# ==========================================================
+
+
+class AICapability(StrEnum):
+    TEXT_GENERATION = "text_generation"
+
+    STRUCTURED_OUTPUT = "structured_output"
+
+    TOOL_CALLING = "tool_calling"
+
+    DOCUMENT_EXTRACTION = "document_extraction"
+
+    EMBEDDINGS = "embeddings"
+
+
+# ==========================================================
+# Provider configuration status
+# ==========================================================
+
+
+class AIProviderStatus(StrEnum):
+    DISABLED = "disabled"
+
+    CONFIGURED = "configured"
+
+    MISSING_CREDENTIALS = "missing_credentials"
+
+    INVALID_CONFIGURATION = "invalid_configuration"
+
+
+# ==========================================================
+# Workflow nodes
+# ==========================================================
+
+
+class AINode(StrEnum):
+    # Orchestration
+
+    CLASSIFY_REQUEST = "classify_request"
+
+    SELECT_TOOLS = "select_tools"
+
+    VALIDATE_INPUTS = "validate_inputs"
+
+    # Academic context
+
+    LOAD_CURRICULUM = "load_curriculum"
+
+    LOAD_PROFILE = "load_profile"
+
+    LOAD_RUBRIC = "load_rubric"
+
+    LOAD_RULES = "load_rules"
+
+    # Document processing
+
+    EXTRACT_DOCUMENT = "extract_document"
+
+    EXTRACT_SYLLABUS = "extract_syllabus"
+
+    GENERATE_EMBEDDINGS = "generate_embeddings"
+
+    RETRIEVE_EVIDENCE = "retrieve_evidence"
+
+    # Course equivalency
+
+    COMPARE_SYLLABI = "compare_syllabi"
+
+    COMPARE_COMPETENCIES = "compare_competencies"
+
+    ANALYZE_ACADEMIC_GAPS = "analyze_academic_gaps"
+
+    # TIC validation
+
+    PRELIMINARY_ANALYSIS = "preliminary_analysis"
+
+    INDIVIDUAL_EVALUATION = "individual_evaluation"
+
+    PROPOSAL_COMPARISON = "proposal_comparison"
+
+    PROFILE_ANALYSIS = "profile_analysis"
+
+    CRITERIA_VALIDATION = "criteria_validation"
+
+    # Shared nodes
+
+    CONSOLIDATE_RESULTS = "consolidate_results"
+
+    VALIDATE_OUTPUT = "validate_output"
+
+    VERIFY_CITATIONS = "verify_citations"
+
+    GENERATE_REPORT = "generate_report"
+
+    HUMAN_REVIEW = "human_review"
