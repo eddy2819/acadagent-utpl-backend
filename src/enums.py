@@ -302,3 +302,77 @@ class AINode(StrEnum):
     GENERATE_REPORT = "generate_report"
 
     HUMAN_REVIEW = "human_review"
+
+
+# ==========================================================
+# AI governance
+# ==========================================================
+
+
+class AIProcessType(StrEnum):
+    COURSE_EQUIVALENCY = "course_equivalency"
+
+    PROPOSAL_VALIDATION = "proposal_validation"
+
+
+class AIPolicyCode(StrEnum):
+    COURSE_EQUIVALENCY = "POLICY_HOMOLOGATION"
+
+    PROPOSAL_VALIDATION = "POLICY_TIC_VALIDATION"
+
+
+class AIRoutingDecision(StrEnum):
+    ALLOW = "allow"
+    BLOCK = "block"
+
+
+class AIPrivacyReason(StrEnum):
+    AUTHORIZED = "authorized"
+
+    POLICY_NOT_FOUND = "policy_not_found"
+
+    POLICY_EXPIRED = "policy_expired"
+
+    CLOUD_DISABLED = "cloud_disabled"
+
+    CLOUD_NOT_AUTHORIZED = "cloud_not_authorized"
+
+    FIELD_NOT_AUTHORIZED = "field_not_authorized"
+
+    ANONYMIZATION_REQUIRED = "anonymization_required"
+
+    FILTER_VERSION_MISMATCH = "filter_version_mismatch"
+
+    PROVIDER_DISABLED = "provider_disabled"
+
+
+class AIAllowedField(StrEnum):
+    PROPOSAL = "proposal"
+
+    PROPOSALS = "proposals"
+
+    ACADEMIC_PROFILE = "academic_profile"
+
+    PRIMARY_CURRICULUM = "primary_curriculum"
+
+    REFERENCE_CURRICULA = "reference_curricula"
+
+    SOURCE_SYLLABUS = "source_syllabus"
+
+    TARGET_SYLLABUS = "target_syllabus"
+
+    LEARNING_OUTCOMES = "learning_outcomes"
+
+    COMPETENCIES = "competencies"
+
+    ACADEMIC_EVIDENCE = "academic_evidence"
+
+    RUBRIC = "rubric"
+
+    INSTITUTIONAL_RULES = "institutional_rules"
+
+    PRELIMINARY_ANALYSIS = "preliminary_analysis"
+
+    LIMITATIONS = "limitations"
+
+    EVALUATION_RESULTS = "evaluation_results"

@@ -1,5 +1,14 @@
 """Central entry point for AI runtime configuration."""
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from src.ai.configuration.resolver import (
+        AIConfigurationResolver,
+        AIPrivacyFilter,
+    )
 from functools import lru_cache
 from typing import Mapping
 
@@ -97,6 +106,39 @@ class AIRuntime:
 
     def governance(self) -> AIGovernanceConfiguration:
         return self._factory.governance()
+
+    def resolver(
+        self,
+        db: "Session",
+        *,
+        privacy_filter: "AIPrivacyFilter | None" = None,
+    ) -> "AIConfigurationResolver":
+        from src.ai.configuration.resolver import (
+            AIConfigurationResolver,
+        )
+
+        return AIConfigurationResolver(
+            db,
+            privacy_filter=privacy_filter,
+        )
+
+    def default_configuration(
+        self,
+        code: AIConfigurationCode,
+    ) -> AIRuntimeConfiguration:
+        return self.configuration(code)
+
+    def published_configuration(
+        self,
+        db: "Session",
+        code: AIConfigurationCode,
+        *,
+        require_enabled: bool = True,
+    ) -> AIRuntimeConfiguration:
+        return self.resolver(db).resolve_configuration(
+            code,
+            require_enabled=require_enabled,
+        )
 
 
 @lru_cache

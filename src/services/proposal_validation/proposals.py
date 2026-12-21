@@ -36,6 +36,10 @@ from .common import TicError, active_call, audit, invalid, missing
 from .configuration import configuration
 from .eligibility import require_eligible
 from .profiles import lock_student
+from src.services.proposal_validation.curriculum_context import (
+    CurriculumContextService,
+)
+
 
 CHILDREN = {
     "specific_objectives": Objective,
@@ -47,6 +51,7 @@ SUMMARY_COUNT = 2
 
 
 class ExtendedSubmit(TicProposalSummarySubmit):
+    # pyrefly: ignore[bad-override]
     stage: Literal["extended"]
     specific_objectives: list[TicSpecificObjectiveCreate] = Field(min_length=1)
 
@@ -274,7 +279,15 @@ def validate_version(db, v):
     check_domain(db, v.domain_id)
 
 
-def submit(db, actor, sid, profile_id, *, academic_confirmed=False):
+def submit(
+    db,
+    actor,
+    sid,
+    profile_id,
+    *,
+    academic_confirmed=False,
+    itinerary: int | None = None,
+):
     lock_student(db, actor)
     s = get_submission(db, actor, sid, edit=True, lock=True)
     case = case_for_edit(db, actor, s.case_file_id)
@@ -361,10 +374,77 @@ def submit(db, actor, sid, profile_id, *, academic_confirmed=False):
             raise invalid("Selecciona un perfil vigente del mismo plan y convocatoria.")
         ctx.profile_id = profile.id
         ctx.profile_missing = False
-    now = datetime.now(UTC)
-    ctx.academic_snapshot = snapshot(
-        db, ctx.tic_call_id, db.get(StudyPlan, ctx.study_plan_id), ctx.stage
+        now = datetime.now(UTC)
+
+    plan = db.get(
+        StudyPlan,
+        ctx.study_plan_id,
     )
+
+    if plan is None:
+        raise invalid(
+            "No se encontró el plan de estudios."
+        )
+
+    if plan.id != case.target_study_plan_id:
+        raise invalid(
+            "La malla académica no corresponde "
+            "al expediente."
+        )
+
+    if ctx.student_id != actor:
+        raise invalid(
+            "El contexto académico no corresponde "
+            "al estudiante."
+        )
+
+    curriculum_service = CurriculumContextService(db)
+
+    curriculum_context = (
+        curriculum_service.build_agent_context(
+            student_id=actor,
+            plan_id=plan.id,
+            itinerary=itinerary,
+            captured_at=now,
+        )
+    )
+
+    academic_snapshot = snapshot(
+        db,
+        ctx.tic_call_id,
+        plan,
+        ctx.stage,
+    )
+
+    academic_snapshot.update(
+        {
+            "verification_status": str(
+                curriculum_context.student_verification_status
+            ),
+
+            "curriculum_verification_status": str(
+                curriculum_context
+                .primary_curriculum
+                .verification
+                .verification_status
+            ),
+
+            "curriculum_context": (
+                curriculum_context.model_dump(
+                    mode="json"
+                )
+            ),
+
+            "curriculum_context_version": 1,
+
+            "curriculum_captured_at": now.isoformat(),
+
+            "selected_itinerary": itinerary,
+        }
+    )
+
+    ctx.academic_snapshot = academic_snapshot
+
     if academic_confirmed:
         ctx.academic_confirmed_at = now
     # Guardar el contexto antes de cerrar la entrega: después es inmutable.
