@@ -1,0 +1,71 @@
+{
+  "source": "local",
+  "timezone": "America/Guayaquil",
+  "program": {
+    "options": [
+      {
+        "id": "b7edab34-5f3a-473b-ae8a-defb35212af1",
+        "name": "Carrera demo"
+      }
+    ],
+    "selected_id": "b7edab34-5f3a-473b-ae8a-defb35212af1",
+    "auto_selected": true
+  },
+  "modality": {
+    "options": [
+      {
+        "id": "b661deb6-806c-4d08-9e74-52e4d7af3d14",
+        "name": "En línea demo"
+      }
+    ],
+    "selected_id": "b661deb6-806c-4d08-9e74-52e4d7af3d14",
+    "auto_selected": true
+  },
+  "study_plan": {
+    "options": [
+      {
+        "id": "32187b5b-81ba-4a98-996c-faed732aa195",
+        "name": "demo-1"
+      }
+    ],
+    "selected_id": "32187b5b-81ba-4a98-996c-faed732aa195",
+    "auto_selected": true
+  },
+  "call": {
+    "options": [
+      {
+        "id": "6429b2a7-ac6d-4e08-bc78-6931fa4db0fb",
+        "name": "Convocatoria demo"
+      }
+    ],
+    "selected_id": "6429b2a7-ac6d-4e08-bc78-6931fa4db0fb",
+    "auto_selected": true
+  },
+  "curriculum": {
+    "id": "32187b5b-81ba-4a98-996c-faed732aa195",
+    "version": "demo-1",
+    "available": true,
+    "total_subjects": 1,
+    "total_credits": "3",
+    "total_hours": "144",
+    "total_periods": 9,
+    "graduation_language_requirement": null
+  },
+  "survey": {
+    "available": true,
+    "version_id": "0d4ae36e-d410-4022-ac42-66b5b27cf2de",
+    "required": false,
+    "completed": false
+  },
+  "rubric_version_id": null,
+  "rule_version_id": null,
+  "required_proposals": 2,
+  "requires_selection": [],
+  "invalidated_fields": [],
+  "requires_confirmation": true,
+  "verification_status": "unverified",
+  "can_save_draft": true,
+  "can_upload": true,
+  "can_submit": true,
+  "blocking_reasons": []
+}

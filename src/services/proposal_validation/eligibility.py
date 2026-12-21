@@ -9,6 +9,7 @@ from src.schemas.intake import Choice
 from src.services.academic_catalog.registry import enabled_plans
 
 from .common import TicError, active_call, audit, invalid, missing
+from .configuration import configuration, validate_configuration
 
 
 def set_link(db, actor, cid, pid, active, *, create):
@@ -51,6 +52,7 @@ def require_eligible(db, cid, pid):
         raise TicError(
             "plan_not_enabled", "El plan no está habilitado para esta convocatoria."
         )
+    validate_configuration(db, configuration(db, cid, pid))
     return call
 
 

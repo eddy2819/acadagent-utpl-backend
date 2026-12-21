@@ -1,0 +1,1564 @@
+{
+  "academic_programs": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "academic_programs_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "code"
+        ],
+        "name": "academic_programs_code_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_academic_programs_code",
+        "sqltext": "code::text ~ '^[A-Z0-9][A-Z0-9_-]*$'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_academic_programs_name",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "academic_programs_code_key",
+        "unique": true,
+        "column_names": [
+          "code"
+        ],
+        "duplicates_constraint": "academic_programs_code_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "delivery_modes": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "delivery_modes_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "code"
+        ],
+        "name": "delivery_modes_code_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_delivery_modes_code",
+        "sqltext": "code::text ~ '^[A-Z0-9][A-Z0-9_-]*$'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_delivery_modes_name",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "delivery_modes_code_key",
+        "unique": true,
+        "column_names": [
+          "code"
+        ],
+        "duplicates_constraint": "delivery_modes_code_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_delivery_modes_name",
+        "unique": true,
+        "column_names": [
+          null
+        ],
+        "expressions": [
+          "lower(name::text)"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "study_plans": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "study_plans_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "fk_plan_mode",
+        "constrained_columns": [
+          "delivery_mode_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "delivery_modes",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "fk_plan_program",
+        "constrained_columns": [
+          "program_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "academic_programs",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "program_id",
+          "delivery_mode_id",
+          "version"
+        ],
+        "name": "uq_study_plans_program_mode_version",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_plan_admission_dates",
+        "sqltext": "admission_until IS NULL OR admission_from IS NULL OR admission_until >= admission_from",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plans_cycle_count_positive",
+        "sqltext": "cycle_count IS NULL OR cycle_count > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plans_validity",
+        "sqltext": "valid_until IS NULL OR valid_until >= valid_from",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plans_version_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM version)) > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_study_plans_delivery_mode_id",
+        "unique": false,
+        "column_names": [
+          "delivery_mode_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_study_plan_unknown_mode",
+        "unique": true,
+        "column_names": [
+          "program_id",
+          "version"
+        ],
+        "dialect_options": {
+          "postgresql_where": "(delivery_mode_id IS NULL)",
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_study_plans_program_mode_version",
+        "unique": true,
+        "column_names": [
+          "program_id",
+          "delivery_mode_id",
+          "version"
+        ],
+        "duplicates_constraint": "uq_study_plans_program_mode_version",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "study_plan_courses": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "study_plan_courses_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "study_plan_courses_study_plan_id_fkey",
+        "constrained_columns": [
+          "study_plan_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "study_plans",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "study_plan_id",
+          "code"
+        ],
+        "name": "uq_study_plan_courses_study_plan_code",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_study_plan_courses_code_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM code)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plan_courses_credits_nonnegative",
+        "sqltext": "credits IS NULL OR credits >= 0::numeric",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plan_courses_cycle_positive",
+        "sqltext": "cycle IS NULL OR cycle > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plan_courses_group_not_blank",
+        "sqltext": "curricular_group IS NULL OR length(TRIM(BOTH FROM curricular_group)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plan_courses_hours_nonnegative",
+        "sqltext": "hours IS NULL OR hours >= 0::numeric",
+        "comment": null
+      },
+      {
+        "name": "ck_study_plan_courses_name_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "uq_study_plan_courses_study_plan_code",
+        "unique": true,
+        "column_names": [
+          "study_plan_id",
+          "code"
+        ],
+        "duplicates_constraint": "uq_study_plan_courses_study_plan_code",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "academic_periods": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "academic_periods_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "code"
+        ],
+        "name": "academic_periods_code_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_academic_periods_code_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM code)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_academic_periods_dates",
+        "sqltext": "end_date > start_date",
+        "comment": null
+      },
+      {
+        "name": "ck_academic_periods_name_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "academic_periods_code_key",
+        "unique": true,
+        "column_names": [
+          "code"
+        ],
+        "duplicates_constraint": "academic_periods_code_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "tic_calls": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "tic_calls_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "tic_calls_academic_period_id_fkey",
+        "constrained_columns": [
+          "academic_period_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "academic_periods",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "tic_calls_survey_version_id_fkey",
+        "constrained_columns": [
+          "survey_version_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "tic_survey_versions",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "code"
+        ],
+        "name": "tic_calls_code_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "id",
+          "survey_version_id"
+        ],
+        "name": "uq_tic_calls_id_survey_version",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_tic_calls_code_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM code)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_calls_dates",
+        "sqltext": "opens_at IS NULL OR closes_at IS NULL OR closes_at > opens_at",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_calls_name_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_calls_open_dates",
+        "sqltext": "status::text <> 'open'::text OR opens_at IS NOT NULL AND closes_at IS NOT NULL",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_calls_status",
+        "sqltext": "status::text = ANY (ARRAY['draft'::character varying, 'open'::character varying, 'closed'::character varying, 'cancelled'::character varying]::text[])",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_tic_calls_period_status",
+        "unique": false,
+        "column_names": [
+          "academic_period_id",
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_tic_calls_survey_version_id",
+        "unique": false,
+        "column_names": [
+          "survey_version_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "tic_calls_code_key",
+        "unique": true,
+        "column_names": [
+          "code"
+        ],
+        "duplicates_constraint": "tic_calls_code_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_calls_id_survey_version",
+        "unique": true,
+        "column_names": [
+          "id",
+          "survey_version_id"
+        ],
+        "duplicates_constraint": "uq_tic_calls_id_survey_version",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "tic_call_study_plans": {
+    "pk": {
+      "constrained_columns": [
+        "tic_call_id",
+        "study_plan_id"
+      ],
+      "name": "tic_call_study_plans_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "tic_call_study_plans_study_plan_id_fkey",
+        "constrained_columns": [
+          "study_plan_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "study_plans",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "tic_call_study_plans_tic_call_id_fkey",
+        "constrained_columns": [
+          "tic_call_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "tic_calls",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [],
+    "check": [],
+    "indexes": [
+      {
+        "name": "ix_tic_call_study_plans_study_plan_id",
+        "unique": false,
+        "column_names": [
+          "study_plan_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "tic_survey_versions": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "tic_survey_versions_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "code",
+          "version"
+        ],
+        "name": "uq_tic_survey_versions_code_version",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_tic_survey_versions_code_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM code)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_survey_versions_definition",
+        "sqltext": "jsonb_typeof(question_definition) = 'object'::text AND question_definition ? 'sections'::text AND jsonb_typeof(question_definition -> 'sections'::text) = 'array'::text AND (question_definition -> 'sections'::text) <> '[]'::jsonb",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_survey_versions_title_not_blank",
+        "sqltext": "length(TRIM(BOTH FROM title)) > 0",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_survey_versions_version_positive",
+        "sqltext": "version >= 1",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "uq_tic_survey_versions_code_version",
+        "unique": true,
+        "column_names": [
+          "code",
+          "version"
+        ],
+        "duplicates_constraint": "uq_tic_survey_versions_code_version",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "tic_academic_profiles": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "tic_academic_profiles_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "fk_tic_profiles_call_survey",
+        "constrained_columns": [
+          "tic_call_id",
+          "survey_version_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "tic_calls",
+        "referred_columns": [
+          "id",
+          "survey_version_id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "tic_academic_profiles_student_id_fkey",
+        "constrained_columns": [
+          "student_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "users",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "tic_academic_profiles_study_plan_id_fkey",
+        "constrained_columns": [
+          "study_plan_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "study_plans",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "id",
+          "student_id",
+          "tic_call_id",
+          "study_plan_id"
+        ],
+        "name": "uq_tic_profile_owner_call_plan",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "student_id",
+          "tic_call_id",
+          "version_number"
+        ],
+        "name": "uq_tic_profiles_student_call_version",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_tic_profiles_answers_object",
+        "sqltext": "jsonb_typeof(academic_answers) = 'object'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_profiles_excluded_fields",
+        "sqltext": "NOT academic_answers ?| ARRAY['gender'::text, 'residence'::text, 'project_location'::text, 'additional_comments'::text, 'experience_domains'::text, 'proposal_domains'::text, 'study_plan_id'::text]",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_profiles_status",
+        "sqltext": "status::text = ANY (ARRAY['draft'::character varying, 'submitted'::character varying, 'superseded'::character varying]::text[])",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_profiles_status_submitted_at",
+        "sqltext": "status::text = 'draft'::text AND submitted_at IS NULL OR (status::text = ANY (ARRAY['submitted'::character varying, 'superseded'::character varying]::text[])) AND submitted_at IS NOT NULL",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_profiles_submitted_answers",
+        "sqltext": "status::text = 'draft'::text OR jsonb_strip_nulls(academic_answers) <> '{}'::jsonb",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_profiles_version_positive",
+        "sqltext": "version_number >= 1",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_tic_academic_profiles_study_plan_id",
+        "unique": false,
+        "column_names": [
+          "study_plan_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_tic_academic_profiles_survey_version_id",
+        "unique": false,
+        "column_names": [
+          "survey_version_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_tic_profiles_call_status",
+        "unique": false,
+        "column_names": [
+          "tic_call_id",
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_profile_owner_call_plan",
+        "unique": true,
+        "column_names": [
+          "id",
+          "student_id",
+          "tic_call_id",
+          "study_plan_id"
+        ],
+        "duplicates_constraint": "uq_tic_profile_owner_call_plan",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_profiles_active_draft",
+        "unique": true,
+        "column_names": [
+          "student_id",
+          "tic_call_id"
+        ],
+        "dialect_options": {
+          "postgresql_where": "((status)::text = 'draft'::text)",
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_profiles_active_submitted",
+        "unique": true,
+        "column_names": [
+          "student_id",
+          "tic_call_id"
+        ],
+        "dialect_options": {
+          "postgresql_where": "((status)::text = 'submitted'::text)",
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_profiles_student_call_version",
+        "unique": true,
+        "column_names": [
+          "student_id",
+          "tic_call_id",
+          "version_number"
+        ],
+        "duplicates_constraint": "uq_tic_profiles_student_call_version",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "tic_contexts": {
+    "pk": {
+      "constrained_columns": [
+        "submission_id"
+      ],
+      "name": "tic_contexts_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "fk_tic_context_profile_owner",
+        "constrained_columns": [
+          "profile_id",
+          "student_id",
+          "tic_call_id",
+          "study_plan_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "tic_academic_profiles",
+        "referred_columns": [
+          "id",
+          "student_id",
+          "tic_call_id",
+          "study_plan_id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "fk_tic_context_student_case",
+        "constrained_columns": [
+          "case_file_id",
+          "student_id",
+          "study_plan_id",
+          "process_type"
+        ],
+        "referred_schema": null,
+        "referred_table": "case_files",
+        "referred_columns": [
+          "id",
+          "applicant_id",
+          "target_study_plan_id",
+          "process_type"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "fk_tic_context_submission_case",
+        "constrained_columns": [
+          "submission_id",
+          "case_file_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "submissions",
+        "referred_columns": [
+          "id",
+          "case_file_id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "tic_contexts_tic_call_id_fkey",
+        "constrained_columns": [
+          "tic_call_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "tic_calls",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "submission_id",
+          "case_file_id",
+          "tic_call_id",
+          "stage"
+        ],
+        "name": "uq_tic_contexts_submission_id_4",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_tic_context_process",
+        "sqltext": "process_type = 'proposal_validation'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_contexts_NOT_2",
+        "sqltext": "NOT profile_missing OR academic_summary IS NULL",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_contexts__1",
+        "sqltext": "(profile_id IS NULL) = profile_missing",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_contexts_jsonb_typeof_5",
+        "sqltext": "jsonb_typeof(academic_summary) = 'object'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_contexts_stage_3",
+        "sqltext": "stage = ANY (ARRAY['summary'::text, 'extended'::text])",
+        "comment": null
+      },
+      {
+        "name": "ck_tic_contexts_stage_6",
+        "sqltext": "stage ~ '[^[:space:]]'::text",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_tic_contexts_case_file_id_7",
+        "unique": false,
+        "column_names": [
+          "case_file_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_tic_contexts_profile_id_9",
+        "unique": false,
+        "column_names": [
+          "profile_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_tic_contexts_tic_call_id_8",
+        "unique": false,
+        "column_names": [
+          "tic_call_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_tic_contexts_submission_id_4",
+        "unique": true,
+        "column_names": [
+          "submission_id",
+          "case_file_id",
+          "tic_call_id",
+          "stage"
+        ],
+        "duplicates_constraint": "uq_tic_contexts_submission_id_4",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "case_files": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "case_files_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "case_files_applicant_id_fkey",
+        "constrained_columns": [
+          "applicant_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "users",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "case_files_target_study_plan_id_fkey",
+        "constrained_columns": [
+          "target_study_plan_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "study_plans",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "id",
+          "applicant_id",
+          "target_study_plan_id",
+          "process_type"
+        ],
+        "name": "uq_case_files_owner_plan_process",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "id",
+          "applicant_id",
+          "process_type"
+        ],
+        "name": "uq_case_owner_process",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_case_files_current_status",
+        "sqltext": "current_status::text = ANY (ARRAY['received'::character varying, 'pending_information'::character varying, 'in_analysis'::character varying, 'in_review'::character varying, 'resolved'::character varying, 'communicated'::character varying, 'draft'::character varying]::text[])",
+        "comment": null
+      },
+      {
+        "name": "ck_case_files_supported_process",
+        "sqltext": "process_type = ANY (ARRAY['course_equivalency'::text, 'proposal_validation'::text])",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_case_files_applicant_status",
+        "unique": false,
+        "column_names": [
+          "applicant_id",
+          "current_status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_case_files_target_study_plan_id",
+        "unique": false,
+        "column_names": [
+          "target_study_plan_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_case_files_owner_plan_process",
+        "unique": true,
+        "column_names": [
+          "id",
+          "applicant_id",
+          "target_study_plan_id",
+          "process_type"
+        ],
+        "duplicates_constraint": "uq_case_files_owner_plan_process",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_case_owner_process",
+        "unique": true,
+        "column_names": [
+          "id",
+          "applicant_id",
+          "process_type"
+        ],
+        "duplicates_constraint": "uq_case_owner_process",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "executions": {
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "executions_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "executions_previous_execution_id_fkey",
+        "constrained_columns": [
+          "previous_execution_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "executions",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "executions_rule_version_id_fkey",
+        "constrained_columns": [
+          "rule_version_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "rule_versions",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "executions_submission_id_fkey",
+        "constrained_columns": [
+          "submission_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "submissions",
+        "referred_columns": [
+          "id"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "fk_executions_rubric_version_id_7",
+        "constrained_columns": [
+          "rubric_version_id",
+          "stage",
+          "process_type"
+        ],
+        "referred_schema": null,
+        "referred_table": "rubric_versions",
+        "referred_columns": [
+          "id",
+          "stage",
+          "process_type"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      },
+      {
+        "name": "fk_executions_rule_version_id_6",
+        "constrained_columns": [
+          "rule_version_id",
+          "process_type"
+        ],
+        "referred_schema": null,
+        "referred_table": "rule_versions",
+        "referred_columns": [
+          "id",
+          "process_type"
+        ],
+        "options": {
+          "ondelete": "RESTRICT"
+        },
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "id",
+          "process_type"
+        ],
+        "name": "uq_executions_id_11",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "id",
+          "submission_id",
+          "stage"
+        ],
+        "name": "uq_executions_id_8",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "id",
+          "rubric_version_id"
+        ],
+        "name": "uq_executions_id_9",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "idempotency_key"
+        ],
+        "name": "uq_executions_idempotency_key_2",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "thread_id"
+        ],
+        "name": "uq_executions_thread_id_1",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "check": [
+      {
+        "name": "ck_executions_finished_at_5",
+        "sqltext": "finished_at IS NULL OR finished_at >= created_at",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_idempotency_key_14",
+        "sqltext": "idempotency_key ~ '[^[:space:]]'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_previous_execution_4",
+        "sqltext": "previous_execution_id IS NULL OR previous_execution_id <> id",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_process_type_10",
+        "sqltext": "process_type <> 'proposal_validation'::text OR rubric_version_id IS NOT NULL AND (stage = ANY (ARRAY['summary'::text, 'extended'::text]))",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_process_type_18",
+        "sqltext": "process_type = ANY (ARRAY['course_equivalency'::text, 'proposal_validation'::text])",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_stage_17",
+        "sqltext": "stage ~ '[^[:space:]]'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_status_12",
+        "sqltext": "status = ANY (ARRAY['pending'::text, 'running'::text, 'waiting'::text, 'succeeded'::text, 'failed'::text, 'cancelled'::text])",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_status_15",
+        "sqltext": "status ~ '[^[:space:]]'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_thread_id_13",
+        "sqltext": "thread_id ~ '[^[:space:]]'::text",
+        "comment": null
+      },
+      {
+        "name": "ck_executions_workflow_version_16",
+        "sqltext": "workflow_version ~ '[^[:space:]]'::text",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_executions_previous_execution_20",
+        "unique": false,
+        "column_names": [
+          "previous_execution_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_executions_rule_version_id_19",
+        "unique": false,
+        "column_names": [
+          "rule_version_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "ix_executions_submission_id_3",
+        "unique": false,
+        "column_names": [
+          "submission_id",
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_executions_id_11",
+        "unique": true,
+        "column_names": [
+          "id",
+          "process_type"
+        ],
+        "duplicates_constraint": "uq_executions_id_11",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_executions_id_8",
+        "unique": true,
+        "column_names": [
+          "id",
+          "submission_id",
+          "stage"
+        ],
+        "duplicates_constraint": "uq_executions_id_8",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_executions_id_9",
+        "unique": true,
+        "column_names": [
+          "id",
+          "rubric_version_id"
+        ],
+        "duplicates_constraint": "uq_executions_id_9",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_executions_idempotency_key_2",
+        "unique": true,
+        "column_names": [
+          "idempotency_key"
+        ],
+        "duplicates_constraint": "uq_executions_idempotency_key_2",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "uq_executions_thread_id_1",
+        "unique": true,
+        "column_names": [
+          "thread_id"
+        ],
+        "duplicates_constraint": "uq_executions_thread_id_1",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "curriculum": [
+    {
+      "study_plan_id": "3277e4eb-f5e7-41bc-b937-3d28861ef6ed",
+      "cycle": 9,
+      "subjects": 1,
+      "credits": "5",
+      "hours": "240"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 1,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 2,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 3,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 4,
+      "subjects": 6,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 5,
+      "subjects": 6,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 6,
+      "subjects": 6,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 7,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 8,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    },
+    {
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "cycle": 9,
+      "subjects": 5,
+      "credits": "15",
+      "hours": "720"
+    }
+  ],
+  "graduation": [
+    {
+      "id": "f9fc3a53-629f-4b26-ad71-ba3aef23e1f7",
+      "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+      "name": "Titulación",
+      "credits": "3",
+      "hours": "144",
+      "cycle": 9
+    }
+  ],
+  "counts": {
+    "academic_programs": 2,
+    "delivery_modes": 2,
+    "study_plans": 2,
+    "study_plan_courses": 49,
+    "academic_periods": 1,
+    "tic_calls": 0,
+    "tic_call_study_plans": 0,
+    "tic_survey_versions": 0,
+    "tic_academic_profiles": 0,
+    "tic_contexts": 0,
+    "case_files": 3,
+    "executions": 0
+  },
+  "course_fingerprint": "579a41507c40984c65c8485768c181a1"
+}

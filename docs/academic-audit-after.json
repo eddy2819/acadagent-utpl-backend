@@ -1,0 +1,18 @@
+{
+  "revision": "d92a4e6b810f",
+  "course_count": 49,
+  "case_count": 3,
+  "prerequisite_count": 3,
+  "call_count": 0,
+  "course_fingerprint": "579a41507c40984c65c8485768c181a1",
+  "ti_curriculum": {
+    "id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+    "version": "2026.1",
+    "available": true,
+    "total_subjects": 48,
+    "total_credits": "135",
+    "total_hours": "6480",
+    "total_periods": 9,
+    "graduation_language_requirement": "B1"
+  }
+}

@@ -49,6 +49,7 @@ from src.services.proposal_validation.common import (
     missing,
     transaction,
 )
+from src.services.proposal_validation.configuration import configuration
 from src.services.submissions.service import get_submission
 
 router = APIRouter(tags=["TIC"])
@@ -210,7 +211,21 @@ def calls(
 
 
 @router.get("/tic/calls/{call_id}/survey", response_model=TicSurveyVersionRead)
-def survey_for_call(call_id: UUID, db: DatabaseSession, user: CurrentUser):
+def survey_for_call(
+    call_id: UUID,
+    db: DatabaseSession,
+    user: CurrentUser,
+    study_plan_id: UUID | None = None,
+):
+    if study_plan_id:
+        call = db.get(TicCall, call_id)
+        if not call or call.status not in (TicCallStatus.OPEN, TicCallStatus.CLOSED):
+            raise missing()
+        config = configuration(db, call_id, study_plan_id)
+        survey = db.get(TicSurveyVersion, config["survey_version_id"])
+        if not survey or not survey.published_at:
+            raise missing()
+        return survey
     survey = db.scalar(
         select(TicSurveyVersion)
         .join(TicCall)
@@ -282,7 +297,9 @@ def profile_history(
 ):
     p = profiles.owned(db, user.id, pid)
     return db.scalars(
-        profiles.history(user.id, p.tic_call_id).offset(offset).limit(limit)
+        profiles.history(user.id, p.tic_call_id, p.study_plan_id)
+        .offset(offset)
+        .limit(limit)
     ).all()
 
 
@@ -378,7 +395,11 @@ def submit_delivery(
     """Presenta la entrega TIC y congela sus versiones y adjuntos."""
     with transaction(db):
         return proposals.submit(
-            db, user.id, submission_id, data.profile_id if data else None
+            db,
+            user.id,
+            submission_id,
+            data.profile_id if data else None,
+            academic_confirmed=data.academic_confirmed if data else False,
         )
 
 
@@ -400,5 +421,7 @@ def delivery_detail(submission_id: UUID, db: DatabaseSession, user: Student):
         stage=context.stage,
         profile_id=context.profile_id,
         profile_missing=context.profile_missing,
+        academic_snapshot=context.academic_snapshot,
+        academic_confirmed_at=context.academic_confirmed_at,
         versions=versions,
     )

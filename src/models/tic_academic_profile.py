@@ -5,7 +5,6 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     Integer,
     UniqueConstraint,
@@ -32,18 +31,10 @@ class TicAcademicProfile(Base):
             "study_plan_id",
             name="uq_tic_profile_owner_call_plan",
         ),
-        ForeignKeyConstraint(
-            ["tic_call_id", "survey_version_id"],
-            [
-                "tic_calls.id",
-                "tic_calls.survey_version_id",
-            ],
-            name="fk_tic_profiles_call_survey",
-            ondelete="RESTRICT",
-        ),
         UniqueConstraint(
             "student_id",
             "tic_call_id",
+            "study_plan_id",
             "version_number",
             name="uq_tic_profiles_student_call_version",
         ),
@@ -96,6 +87,7 @@ class TicAcademicProfile(Base):
             "uq_tic_profiles_active_draft",
             "student_id",
             "tic_call_id",
+            "study_plan_id",
             unique=True,
             postgresql_where=text("status = 'draft'"),
         ),
@@ -103,6 +95,7 @@ class TicAcademicProfile(Base):
             "uq_tic_profiles_active_submitted",
             "student_id",
             "tic_call_id",
+            "study_plan_id",
             unique=True,
             postgresql_where=text("status = 'submitted'"),
         ),
@@ -127,11 +120,13 @@ class TicAcademicProfile(Base):
 
     tic_call_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
+        ForeignKey("tic_calls.id", ondelete="RESTRICT"),
         nullable=False,
     )
 
     survey_version_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
+        ForeignKey("tic_survey_versions.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )

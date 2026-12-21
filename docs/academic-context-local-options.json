@@ -1,0 +1,57 @@
+{
+  "source": "local",
+  "timezone": "America/Guayaquil",
+  "program": {
+    "options": [
+      {
+        "id": "bc3eb37a-b55a-43ae-9c87-559acdb43246",
+        "name": "Ingeniería en Ciencias de la Computación"
+      },
+      {
+        "id": "5b79dd30-add8-4fe7-b265-93aef162cd71",
+        "name": "Tecnologìas de la informacìon"
+      }
+    ],
+    "selected_id": null,
+    "auto_selected": false
+  },
+  "modality": {
+    "options": [],
+    "selected_id": null,
+    "auto_selected": false
+  },
+  "study_plan": {
+    "options": [],
+    "selected_id": null,
+    "auto_selected": false
+  },
+  "call": {
+    "options": [],
+    "selected_id": null,
+    "auto_selected": false
+  },
+  "curriculum": null,
+  "survey": {
+    "available": false,
+    "version_id": null,
+    "required": false,
+    "completed": false
+  },
+  "rubric_version_id": null,
+  "rule_version_id": null,
+  "required_proposals": null,
+  "requires_selection": [
+    "program"
+  ],
+  "invalidated_fields": [],
+  "requires_confirmation": true,
+  "verification_status": "unverified",
+  "can_save_draft": false,
+  "can_upload": true,
+  "can_submit": false,
+  "blocking_reasons": [
+    "no_modality_available",
+    "no_study_plan_available",
+    "no_call_available"
+  ]
+}

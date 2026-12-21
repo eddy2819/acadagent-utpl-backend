@@ -2,6 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, status
+from sqlalchemy import select
 
 from src.api.dependencies import (
     CatalogEditor,
@@ -9,12 +10,18 @@ from src.api.dependencies import (
     DatabaseSession,
 )
 from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
+from src.models import CoursePrerequisite
+from src.schemas.academic_requirements import AcademicRequirements
 from src.schemas.study_plan import StudyPlanByIdCreate, StudyPlanCreate, StudyPlanRead
 from src.schemas.study_plan_course import (
     StudyPlanCourseBulkCreate,
     StudyPlanCourseBulkRead,
     StudyPlanCourseCreateForPlan,
     StudyPlanCourseRead,
+)
+from src.services.academic_catalog.prerequisites import (
+    add_prerequisite,
+    initialize_requirements,
 )
 from src.services.academic_catalog.service import (
     create_study_plan,
@@ -24,11 +31,52 @@ from src.services.academic_catalog.service import (
     list_study_plan_courses,
     list_study_plans,
 )
+from src.services.proposal_validation.common import transaction
 
 routerStudyPlans = APIRouter(
     prefix="/study-plans",
     tags=["Academic catalog"],
 )
+
+
+@routerStudyPlans.put("/{study_plan_id}/requirements", response_model=StudyPlanRead)
+def initialize_plan_requirements(
+    study_plan_id: UUID,
+    data: AcademicRequirements,
+    session: DatabaseSession,
+    editor: CatalogEditor,
+):
+    with transaction(session):
+        return initialize_requirements(session, editor.id, study_plan_id, data)
+
+
+@routerStudyPlans.get("/{study_plan_id}/prerequisites")
+def prerequisites(study_plan_id: UUID, session: DatabaseSession, user: CurrentUser):
+    get_study_plan(session, study_plan_id)
+    return [
+        dict(row)
+        for row in session.execute(
+            select(
+                CoursePrerequisite.course_id, CoursePrerequisite.prerequisite_id
+            ).where(CoursePrerequisite.study_plan_id == study_plan_id)
+        ).mappings()
+    ]
+
+
+@routerStudyPlans.put(
+    "/{study_plan_id}/courses/{course_id}/prerequisites/{prerequisite_id}",
+    status_code=204,
+)
+def set_prerequisite(
+    study_plan_id: UUID,
+    course_id: UUID,
+    prerequisite_id: UUID,
+    session: DatabaseSession,
+    editor: CatalogEditor,
+):
+    with transaction(session):
+        add_prerequisite(session, study_plan_id, course_id, prerequisite_id)
+
 
 ProgramCodeFilter = Annotated[
     str | None,

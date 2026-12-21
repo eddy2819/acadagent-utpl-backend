@@ -1,0 +1,72 @@
+{
+  "source": "local",
+  "timezone": "America/Guayaquil",
+  "program": {
+    "options": [
+      {
+        "id": "bc3eb37a-b55a-43ae-9c87-559acdb43246",
+        "name": "Ingeniería en Ciencias de la Computación"
+      },
+      {
+        "id": "5b79dd30-add8-4fe7-b265-93aef162cd71",
+        "name": "Tecnologìas de la informacìon"
+      }
+    ],
+    "selected_id": "5b79dd30-add8-4fe7-b265-93aef162cd71",
+    "auto_selected": false
+  },
+  "modality": {
+    "options": [
+      {
+        "id": "27e70852-ca1b-430a-8412-c3adc0fe4b87",
+        "name": "En linea"
+      }
+    ],
+    "selected_id": "27e70852-ca1b-430a-8412-c3adc0fe4b87",
+    "auto_selected": false
+  },
+  "study_plan": {
+    "options": [
+      {
+        "id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+        "name": "2026.1"
+      }
+    ],
+    "selected_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+    "auto_selected": false
+  },
+  "call": {
+    "options": [],
+    "selected_id": null,
+    "auto_selected": false
+  },
+  "curriculum": {
+    "id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+    "version": "2026.1",
+    "available": true,
+    "total_subjects": 48,
+    "total_credits": "135",
+    "total_hours": "6480",
+    "total_periods": 9,
+    "graduation_language_requirement": "B1"
+  },
+  "survey": {
+    "available": false,
+    "version_id": null,
+    "required": false,
+    "completed": false
+  },
+  "rubric_version_id": null,
+  "rule_version_id": null,
+  "required_proposals": null,
+  "requires_selection": [],
+  "invalidated_fields": [],
+  "requires_confirmation": true,
+  "verification_status": "unverified",
+  "can_save_draft": true,
+  "can_upload": true,
+  "can_submit": false,
+  "blocking_reasons": [
+    "no_call_available"
+  ]
+}

@@ -17,6 +17,7 @@ from src.schemas.tic_workflow import ProfileDetail
 from src.services.tic_surveys.validator import validate_survey_answers
 
 from .common import TicError, audit, invalid, missing
+from .configuration import configuration
 from .eligibility import require_eligible
 from .privacy import KEY_VERSION, decrypt, encrypt
 
@@ -81,12 +82,13 @@ def owned(db, actor, pid):
     return profile
 
 
-def history(actor, call_id):
-    return (
-        select(Profile)
-        .where(Profile.student_id == actor, Profile.tic_call_id == call_id)
-        .order_by(Profile.version_number.desc())
+def history(actor, call_id, study_plan_id=None):
+    stmt = select(Profile).where(
+        Profile.student_id == actor, Profile.tic_call_id == call_id
     )
+    if study_plan_id is not None:
+        stmt = stmt.where(Profile.study_plan_id == study_plan_id)
+    return stmt.order_by(Profile.version_number.desc())
 
 
 def domains(db, pid):
@@ -171,14 +173,16 @@ def create(db, actor, data=None, source_id=None):
     call = require_eligible(db, base.tic_call_id, base.study_plan_id)
     if not db.get(StudyPlan, base.study_plan_id):
         raise invalid("Plan de estudios inexistente.")
-    latest = db.scalar(history(actor, call.id).limit(1))
+    latest = db.scalar(history(actor, call.id, base.study_plan_id).limit(1))
     if latest and (not source or latest.id != source.id):
         raise TicError("profile_exists", "Utiliza el perfil actual o su borrador.")
     p = Profile(
         id=uuid4(),
         student_id=actor,
         tic_call_id=call.id,
-        survey_version_id=call.survey_version_id,
+        survey_version_id=configuration(db, call.id, base.study_plan_id)[
+            "survey_version_id"
+        ],
         study_plan_id=base.study_plan_id,
         version_number=source.version_number + 1 if source else 1,
         status=Status.DRAFT,
@@ -229,7 +233,9 @@ def update(db, actor, pid, patch=None):
     p.updated_at = datetime.now(UTC)
     if patch is None:
         old = db.scalar(
-            history(actor, p.tic_call_id).where(Profile.status == Status.SUBMITTED)
+            history(actor, p.tic_call_id, p.study_plan_id).where(
+                Profile.status == Status.SUBMITTED
+            )
         )
         if old:
             old.status = Status.SUPERSEDED

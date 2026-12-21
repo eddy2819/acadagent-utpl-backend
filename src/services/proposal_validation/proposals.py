@@ -10,6 +10,7 @@ from src.models import (
     AcademicDomain,
     CaseFile,
     CaseFileStatusHistory,
+    StudyPlan,
     Submission,
     SubmissionIssue,
     TicAcademicProfile,
@@ -30,7 +31,9 @@ from src.schemas.tic_specific_objective import TicSpecificObjectiveCreate
 from src.schemas.tic_workflow import ProposalVersionDetail
 from src.services.submissions.service import get_submission
 
+from .academic_context import snapshot
 from .common import TicError, active_call, audit, invalid, missing
+from .configuration import configuration
 from .eligibility import require_eligible
 from .profiles import lock_student
 
@@ -168,6 +171,7 @@ def save(db, actor, pid, data, version_id=None):
             study_plan_id=case.target_study_plan_id,
             stage=data.stage,
             profile_missing=True,
+            academic_snapshot=snapshot(db, p.tic_call_id, db.get(StudyPlan, case.target_study_plan_id), data.stage),
         )
         db.add(ctx)
         db.flush()
@@ -193,7 +197,13 @@ def save(db, actor, pid, data, version_id=None):
             .select_from(Version)
             .where(Version.submission_id == submission.id)
         )
-        if count >= (SUMMARY_COUNT if data.stage == "summary" else 1):
+        if count >= (
+            configuration(db, p.tic_call_id, case.target_study_plan_id)[
+                "required_proposals"
+            ]
+            if data.stage == "summary"
+            else 1
+        ):
             raise TicError(
                 "delivery_full", "La entrega ya tiene el máximo de propuestas."
             )
@@ -264,7 +274,7 @@ def validate_version(db, v):
     check_domain(db, v.domain_id)
 
 
-def submit(db, actor, sid, profile_id):
+def submit(db, actor, sid, profile_id, *, academic_confirmed=False):
     lock_student(db, actor)
     s = get_submission(db, actor, sid, edit=True, lock=True)
     case = case_for_edit(db, actor, s.case_file_id)
@@ -272,6 +282,11 @@ def submit(db, actor, sid, profile_id):
     if not ctx:
         raise invalid("Agrega propuestas a esta entrega.")
     require_eligible(db, ctx.tic_call_id, case.target_study_plan_id)
+    config = configuration(db, ctx.tic_call_id, ctx.study_plan_id)
+    if ctx.academic_snapshot and not (ctx.academic_confirmed_at or academic_confirmed):
+        raise invalid("Confirma que los datos académicos corresponden a tus estudios.")
+    if config["profile_required"] and not profile_id:
+        raise invalid("Esta configuración requiere un perfil académico presentado.")
     previous = db.scalar(
         select(Submission)
         .where(
@@ -315,7 +330,7 @@ def submit(db, actor, sid, profile_id):
             "delivery_blocked", "Hay observaciones bloqueantes sin resolver."
         )
     rows = list(db.scalars(select(Version).where(Version.submission_id == sid)))
-    required = SUMMARY_COUNT if ctx.stage == "summary" else 1
+    required = config["required_proposals"] if ctx.stage == "summary" else 1
     if len(rows) != required:
         raise invalid(f"Esta etapa requiere {required} propuesta(s).")
     if ctx.stage == "extended" and not db.scalar(
@@ -338,6 +353,7 @@ def submit(db, actor, sid, profile_id):
                 TicAcademicProfile.student_id == actor,
                 TicAcademicProfile.tic_call_id == ctx.tic_call_id,
                 TicAcademicProfile.study_plan_id == ctx.study_plan_id,
+                TicAcademicProfile.survey_version_id == config["survey_version_id"],
                 TicAcademicProfile.status == TicProfileStatus.SUBMITTED,
             )
         )
@@ -346,6 +362,13 @@ def submit(db, actor, sid, profile_id):
         ctx.profile_id = profile.id
         ctx.profile_missing = False
     now = datetime.now(UTC)
+    ctx.academic_snapshot = snapshot(
+        db, ctx.tic_call_id, db.get(StudyPlan, ctx.study_plan_id), ctx.stage
+    )
+    if academic_confirmed:
+        ctx.academic_confirmed_at = now
+    # Guardar el contexto antes de cerrar la entrega: después es inmutable.
+    db.flush()
     for v in rows:
         v.submitted_at = now
     s.submitted_at = s.updated_at = now

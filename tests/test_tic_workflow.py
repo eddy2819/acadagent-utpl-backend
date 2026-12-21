@@ -89,6 +89,8 @@ def test_tic_lifecycle(pdf_environment, monkeypatch):
     )
 
     def req(method, path, status=200, body=None, headers=None):
+        if method == "POST" and path.startswith("/submissions/") and path.endswith("/submit"):
+            body = {"academic_confirmed": True, **(body or {})}
         result = http.request(method, API + path, json=body, headers=headers)
         assert result.status_code == status, (path, result.text)
         if status != 204:
@@ -139,6 +141,7 @@ def test_tic_lifecycle(pdf_environment, monkeypatch):
         closes_at=(now + timedelta(days=1)).isoformat(),
     )
     cid = req("POST", "/tic/calls", 201, call, manager)["id"]
+    req("POST", f"/tic/calls/{cid}/study-plans", 201, {"study_plan_id": plan}, manager)
     profile = dict(tic_call_id=cid, study_plan_id=plan)
     req("POST", "/tic/profiles", 409, profile)
     req("POST", f"/tic/calls/{cid}/open", 200, None, manager)

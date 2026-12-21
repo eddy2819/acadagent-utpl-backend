@@ -13,6 +13,7 @@ from src.models.case_file import CaseFile
 from src.models.case_file_assignment import CaseFileAssignment
 from src.models.case_file_status_history import CaseFileStatusHistory
 from src.models.course_domain import CourseDomain
+from src.models.course_prerequisite import CoursePrerequisite
 from src.models.delivery_mode import DeliveryMode
 from src.models.document import Document
 from src.models.document_artifact import DocumentArtifact
@@ -83,6 +84,7 @@ from src.models.user_role import UserRoleAssignment
 from src.models.verified_citation import VerifiedCitation
 
 __all__ = [
+    "CoursePrerequisite",
     "TicProposalDocument",
     "DocumentImportItem",
     "DocumentImport",

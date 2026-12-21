@@ -10,6 +10,7 @@ from src.models import (
     DeliveryMode,
     StudyPlan,
 )
+from src.schemas.academic_context import AcademicContextRead
 from src.schemas.academic_program import (
     AcademicProgramCreate,
     AcademicProgramRead,
@@ -29,13 +30,16 @@ from src.schemas.student_academic_record import (
 from src.schemas.study_plan import StudyPlanRead
 from src.schemas.tic_call import TicCallRead
 from src.schemas.tic_call_study_plan import (
+    PlanConfiguration,
     TicCallStudyPlanCreate,
     TicCallStudyPlanRead,
     TicCallStudyPlanUpdate,
 )
 from src.services.academic_catalog import registry as reg
 from src.services.proposal_validation import eligibility as el
+from src.services.proposal_validation.academic_context import AcademicContextService
 from src.services.proposal_validation.common import missing, transaction
+from src.services.proposal_validation.configuration import configure
 from src.services.proposal_validation.intake import context, start
 
 router = APIRouter(tags=["Contexto académico"])
@@ -180,7 +184,45 @@ def enable_plan(
     cid: UUID, data: TicCallStudyPlanCreate, db: DatabaseSession, user: CatalogEditor
 ):
     with transaction(db):
-        return el.set_link(db, user.id, cid, data.study_plan_id, True, create=True)
+        el.set_link(db, user.id, cid, data.study_plan_id, True, create=True)
+        return configure(
+            db,
+            user.id,
+            cid,
+            data.study_plan_id,
+            PlanConfiguration.model_validate(
+                data.model_dump(exclude={"study_plan_id"})
+            ),
+        )
+
+
+@router.put(
+    "/tic/calls/{cid}/study-plans/{pid}/configuration",
+    response_model=TicCallStudyPlanRead,
+)
+def configure_plan(
+    cid: UUID,
+    pid: UUID,
+    data: PlanConfiguration,
+    db: DatabaseSession,
+    user: CatalogEditor,
+):
+    with transaction(db):
+        return configure(db, user.id, cid, pid, data)
+
+
+@router.get("/tic/academic-context", response_model=AcademicContextRead)
+def academic_context(
+    db: DatabaseSession,
+    user: Student,
+    program_id: UUID | None = None,
+    modality_id: UUID | None = None,
+    study_plan_id: UUID | None = None,
+    call_id: UUID | None = None,
+):
+    return AcademicContextService(db).resolve(
+        user.id, program_id, modality_id, study_plan_id, call_id
+    )
 
 
 @router.patch("/tic/calls/{cid}/study-plans/{pid}", response_model=TicCallStudyPlanRead)

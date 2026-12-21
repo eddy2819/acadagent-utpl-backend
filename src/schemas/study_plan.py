@@ -27,6 +27,7 @@ class PlanFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: StudyPlanVersion
+    graduation_language_requirement: ShortText | None = None
     cycle_count: CycleCount | None = None
     valid_from: date
     valid_until: date | None = None
@@ -68,6 +69,7 @@ class StudyPlanRead(BaseModel):
     program_code: str
     program_name: str
     version: str
+    graduation_language_requirement: str | None = None
 
     delivery_mode: str | None
 

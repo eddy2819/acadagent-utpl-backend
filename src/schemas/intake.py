@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictBool, model_validator
 
 from src.schemas.academic_base import InputModel
 from src.schemas.common import LongText, PositiveSmallInteger
@@ -26,7 +26,9 @@ class Choice(InputModel):
 
 class Start(InputModel):
     study_plan_id: UUID
-    tic_call_id: UUID
+    tic_call_id: UUID | None = None
+    submission_id: UUID | None = None
+    academic_confirmed: StrictBool = False
 
 
 class Draft(InputModel):
@@ -55,6 +57,7 @@ class ProposalInput(InputModel):
 
 
 class Confirmation(Start):
+    tic_call_id: UUID
     proposals: list[ProposalInput] = Field(min_length=1, max_length=2)
     full_name: LongText | None = Field(default=None, repr=False)
     profile_patch: ProfilePatch | None = Field(default=None, repr=False)

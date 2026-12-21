@@ -1,0 +1,18 @@
+{
+  "study_plan_id": "93ddf22f-a02f-4ef7-8570-48e3a7017688",
+  "graduation_language_requirement": "B1",
+  "prerequisites": [
+    {
+      "course_id": "f9fc3a53-629f-4b26-ad71-ba3aef23e1f7",
+      "prerequisite_id": "984972aa-5a98-4dde-9bd5-f39364fb2e81"
+    },
+    {
+      "course_id": "f9fc3a53-629f-4b26-ad71-ba3aef23e1f7",
+      "prerequisite_id": "6271fe68-7218-43be-bec3-c654072ecd0f"
+    },
+    {
+      "course_id": "f9fc3a53-629f-4b26-ad71-ba3aef23e1f7",
+      "prerequisite_id": "a172c482-fc4d-4ff5-8981-967ff036652c"
+    }
+  ]
+}

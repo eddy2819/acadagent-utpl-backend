@@ -60,6 +60,7 @@ class StudyPlan(Timestamps, Base):
         ForeignKey("delivery_modes.id", ondelete="RESTRICT"), index=True
     )
     version: Mapped[str] = mapped_column(Text)
+    graduation_language_requirement: Mapped[str | None] = mapped_column(Text)
     cycle_count: Mapped[int | None] = mapped_column(SmallInteger)
     valid_from: Mapped[date]
     valid_until: Mapped[date | None]

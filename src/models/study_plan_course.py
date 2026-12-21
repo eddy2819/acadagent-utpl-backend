@@ -19,6 +19,7 @@ class StudyPlanCourse(Base):
     __tablename__ = "study_plan_courses"
 
     __table_args__ = (
+        UniqueConstraint("id", "study_plan_id", name="uq_course_id_plan"),
         UniqueConstraint(
             "study_plan_id",
             "code",

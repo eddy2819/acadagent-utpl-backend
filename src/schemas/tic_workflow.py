@@ -1,6 +1,7 @@
+from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from src.schemas.submission import SubmissionRead
 from src.schemas.tic_academic_profile import AcademicAnswersV1, TicAcademicProfileRead
@@ -51,6 +52,7 @@ class SubmitDelivery(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     profile_id: UUID | None = None
+    academic_confirmed: StrictBool = False
 
 
 class DeliveryDetail(BaseModel):
@@ -60,3 +62,5 @@ class DeliveryDetail(BaseModel):
     profile_id: UUID | None
     profile_missing: bool
     versions: list[TicProposalVersionRead]
+    academic_snapshot: dict | None = None
+    academic_confirmed_at: datetime | None = None

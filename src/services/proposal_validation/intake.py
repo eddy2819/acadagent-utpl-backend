@@ -1,5 +1,7 @@
 """Transacciones compartidas por inicio manual y confirmación de importaciones."""
 
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 
 from src.enums import AcademicRecordStatus, CaseFileStatus, SubmissionStatus
@@ -8,6 +10,7 @@ from src.models import (
     CaseFile,
     Document,
     DocumentVersion,
+    StudyPlan,
     Submission,
     TicContext,
     TicProposalDocument,
@@ -18,10 +21,11 @@ from src.schemas.student_academic_record import StudentAcademicRecordCreate
 from src.schemas.tic_academic_profile import TicAcademicProfileCreate
 from src.schemas.tic_call import TicCallRead
 from src.schemas.tic_proposal import TicProposalCreate
-from src.services.academic_catalog.registry import records, save_record
-from src.services.submissions.service import link_version
+from src.services.academic_catalog.registry import check_record, records, save_record
+from src.services.submissions.service import get_submission, link_version
 
 from . import profiles, proposals
+from .academic_context import snapshot
 from .common import TicError, audit, invalid
 from .eligibility import available, require_eligible
 
@@ -64,7 +68,52 @@ def start(db, actor, data):
     """Primera entrega resumen. Las correcciones conservan su expediente original."""
     profiles.lock_student(db, actor)
     pid, cid = data.study_plan_id, data.tic_call_id
-    require_eligible(db, cid, pid)
+    plan = check_record(db, pid, None, None)
+    if cid:
+        require_eligible(db, cid, pid)
+    previous_case = (
+        db.scalar(
+            select(TicContext.case_file_id)
+            .where(
+                TicContext.student_id == actor,
+                TicContext.study_plan_id == pid,
+                TicContext.tic_call_id == cid,
+            )
+            .limit(1)
+        )
+        if cid
+        else None
+    )
+    if data.submission_id:
+        s = get_submission(db, actor, data.submission_id, edit=True, lock=True)
+        case = proposals.case_for_edit(db, actor, s.case_file_id)
+        if previous_case and previous_case != case.id:
+            raise TicError(
+                "existing_case",
+                "Continúa en el expediente ya asociado a esta convocatoria.",
+            )
+        if case.target_study_plan_id != pid or db.get(TicContext, s.id):
+            raise invalid("El borrador ya tiene contexto o pertenece a otro plan.")
+        if not cid:
+            return Draft(case_file_id=case.id, submission_id=s.id)
+        db.add(
+            TicContext(
+                submission_id=s.id,
+                case_file_id=case.id,
+                tic_call_id=cid,
+                student_id=actor,
+                study_plan_id=pid,
+                stage="summary",
+                profile_missing=True,
+                academic_snapshot=snapshot(db, cid, plan),
+                academic_confirmed_at=datetime.now(UTC)
+                if data.academic_confirmed
+                else None,
+            )
+        )
+        audit(db, actor, case, "tic.context.attached")
+        db.flush()
+        return Draft(case_file_id=case.id, submission_id=s.id)
     previous = db.scalar(
         select(Submission)
         .join(TicContext, TicContext.submission_id == Submission.id)
@@ -88,7 +137,32 @@ def start(db, actor, data):
                 "existing_case", "Ya existe una entrega. Continúa en tu expediente."
             )
         proposals.case_for_edit(db, actor, previous.case_file_id)
+        if data.academic_confirmed and ctx.academic_confirmed_at is None:
+            ctx.academic_confirmed_at = datetime.now(UTC)
+            audit(db, actor, previous, "tic.context.confirmed")
+            db.flush()
         return Draft(case_file_id=previous.case_file_id, submission_id=previous.id)
+    if not cid:
+        independent = db.scalar(
+            select(Submission)
+            .join(CaseFile, CaseFile.id == Submission.case_file_id)
+            .outerjoin(TicContext, TicContext.submission_id == Submission.id)
+            .where(
+                CaseFile.applicant_id == actor,
+                CaseFile.target_study_plan_id == pid,
+                CaseFile.process_type == "proposal_validation",
+                CaseFile.current_status == CaseFileStatus.DRAFT,
+                Submission.review_status == SubmissionStatus.DRAFT,
+                TicContext.submission_id.is_(None),
+            )
+            .order_by(Submission.created_at, Submission.id)
+            .limit(1)
+            .with_for_update(of=Submission)
+        )
+        if independent:
+            return Draft(
+                case_file_id=independent.case_file_id, submission_id=independent.id
+            )
     case = CaseFile(
         applicant_id=actor,
         target_study_plan_id=pid,
@@ -102,6 +176,9 @@ def start(db, actor, data):
     )
     db.add(s)
     db.flush()
+    if not cid:
+        audit(db, actor, case, "tic.draft.started")
+        return Draft(case_file_id=case.id, submission_id=s.id)
     db.add(
         TicContext(
             submission_id=s.id,
@@ -111,6 +188,10 @@ def start(db, actor, data):
             study_plan_id=pid,
             stage="summary",
             profile_missing=True,
+            academic_snapshot=snapshot(db, cid, db.get(StudyPlan, pid)),
+            academic_confirmed_at=datetime.now(UTC)
+            if data.academic_confirmed
+            else None,
         )
     )
     audit(db, actor, case, "tic.case.started")
@@ -154,7 +235,9 @@ def apply_profile(db, actor, data):
             "Actualiza primero tu trayectoria. No se sobrescribe con datos del PDF."
         )
     if data.profile_patch:
-        p = db.scalar(profiles.history(actor, data.tic_call_id).limit(1))
+        p = db.scalar(
+            profiles.history(actor, data.tic_call_id, data.study_plan_id).limit(1)
+        )
         if not p:
             p = profiles.create(
                 db,

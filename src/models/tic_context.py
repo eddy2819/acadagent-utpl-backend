@@ -93,6 +93,10 @@ class TicContext(Base):
         Uuid(as_uuid=True),
     )
     academic_summary: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    academic_snapshot: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    academic_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     profile_missing: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
