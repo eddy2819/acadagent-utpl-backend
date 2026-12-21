@@ -53,3 +53,37 @@ class AIPolicyViolationError(AIError):
     """An operation violates an AI usage policy."""
 
     code = "ai_policy_violation"
+
+
+class AIProviderError(AIError):
+    """Provider failure with a safe message and optional HTTP status."""
+
+    code = "ai_provider_error"
+
+    def __init__(self, message: str, *, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class AIClientInitializationError(AIProviderError):
+    code = "ai_client_initialization_error"
+
+
+class AIClientClosedError(AIProviderError):
+    code = "ai_client_closed"
+
+
+class AIProviderTimeoutError(AIProviderError):
+    code = "ai_provider_timeout"
+
+
+class AIProviderAuthenticationError(AIProviderError):
+    code = "ai_provider_authentication_error"
+
+
+class AIProviderRateLimitError(AIProviderError):
+    code = "ai_provider_rate_limit"
+
+
+class AIProviderResponseError(AIProviderError):
+    code = "ai_provider_response_error"

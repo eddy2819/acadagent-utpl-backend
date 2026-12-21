@@ -10,7 +10,6 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings
 
-
 ModelName = Annotated[
     str,
     StringConstraints(
@@ -80,6 +79,8 @@ class AISettings(BaseSettings):
     # ------------------------------------------------------
     # Google Gemini
     # ------------------------------------------------------
+
+    gemini_api_version: Literal["v1", "v1beta"] = "v1"
 
     gemini_api_key: SecretStr | None = Field(
         default=None,

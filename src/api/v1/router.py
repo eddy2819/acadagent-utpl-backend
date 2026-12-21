@@ -2,15 +2,18 @@ from fastapi import APIRouter
 
 from src.api.v1.auth.routes import routerAuth
 from src.api.v1.health import router as health_router
-
 from src.api.v1.routers.academic_context import (
     router as academic_context_router,
 )
+from src.api.v1.routers.ai import router as ai_router
 from src.api.v1.routers.case_files import (
     routerCaseFiles,
 )
 from src.api.v1.routers.curricula import (
     router as curricula_router,
+)
+from src.api.v1.routers.curriculum_verification import (
+    router as curriculum_verification_router,
 )
 from src.api.v1.routers.document_imports import (
     router as document_imports_router,
@@ -27,16 +30,13 @@ from src.api.v1.routers.submissions import (
 from src.api.v1.routers.tic import (
     router as tic_router,
 )
-from src.api.v1.routers.curriculum_verification import (
-    router as curriculum_verification_router,
-)
-
 
 router = APIRouter()
 
 
 router.include_router(health_router)
 router.include_router(routerAuth)
+router.include_router(ai_router)
 
 router.include_router(academic_context_router)
 router.include_router(routerStudyPlans)

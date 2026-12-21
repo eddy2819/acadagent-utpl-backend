@@ -2,7 +2,6 @@
 
 import re
 import unicodedata
-
 from collections.abc import Mapping
 from uuid import UUID
 
@@ -36,11 +35,11 @@ from src.schemas.ai_privacy import (
     AIPrivacyAuthorization,
     AISanitizedPayload,
 )
+from src.services.ai.audit import record_change
 from src.services.ai.common import (
     next_version,
     utc_now,
 )
-from src.services.proposal_validation.common import audit
 
 
 def normalize_field_name(value: str) -> str:
@@ -175,12 +174,7 @@ class AIPolicyService:
         self.db.add(policy)
         self.db.flush()
 
-        audit(
-            self.db,
-            actor_id,
-            policy,
-            "ai.policy.approved",
-        )
+        record_change(self.db, actor_id, policy, "policy.approved")
 
         return policy
 

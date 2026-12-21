@@ -20,6 +20,7 @@ from src.enums import (
     AINode,
     AIProcessType,
 )
+from src.schemas.ai_generation import GenerationRequest
 from src.schemas.ai_privacy import AISanitizedPayload
 from src.schemas.ai_resolution import AIResolvedExecution
 from src.schemas.ai_runtime import AIRuntimeConfiguration
@@ -257,6 +258,14 @@ class AIConfigurationResolver:
             resolved.template,
             authorized_payload,
         )
+
+    def prepare_request(
+        self,
+        resolved: AIResolvedExecution,
+        payload: dict,
+    ) -> GenerationRequest:
+        messages = self.prepare_messages(resolved, payload)
+        return GenerationRequest.from_prepared(resolved, messages)
 
     def validate_response(
         self,

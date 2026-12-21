@@ -9,8 +9,8 @@ from src.ai.configuration.registry import (
     get_ai_provider_registry,
 )
 from src.ai.configuration.validators import (
-    AIConfigurationValidator,
     REQUIRED_ROLE_CAPABILITIES,
+    AIConfigurationValidator,
 )
 from src.ai.exceptions import (
     AIConfigurationError,
@@ -32,6 +32,7 @@ from src.schemas.ai_runtime import (
     EmbeddingParameters,
     GenerationParameters,
 )
+from src.services.ai.audit import record_change
 from src.services.ai.common import (
     ensure_published,
     lock_resource,
@@ -164,6 +165,8 @@ class AIConfigurationService:
     def create_version(
         self,
         data: AIConfigurationRecord,
+        *,
+        actor_id: UUID | None = None,
     ) -> AIConfiguration:
         code = AIConfigurationCode(data.code)
 
@@ -191,11 +194,14 @@ class AIConfigurationService:
         self.db.add(configuration)
         self.db.flush()
 
+        record_change(self.db, actor_id, configuration, "configuration.created")
         return configuration
 
     def publish(
         self,
         configuration_id: UUID,
+        *,
+        actor_id: UUID | None = None,
     ) -> AIConfiguration:
         configuration = self.get(
             configuration_id
@@ -235,6 +241,7 @@ class AIConfigurationService:
 
         self.db.flush()
 
+        record_change(self.db, actor_id, configuration, "configuration.published")
         return configuration
 
     def to_runtime(

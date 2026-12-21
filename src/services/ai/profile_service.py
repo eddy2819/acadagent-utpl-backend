@@ -25,6 +25,7 @@ from src.schemas.agent_profile import (
     AgentProfileRecord,
 )
 from src.schemas.ai_profile import AIAgentProfileCreate
+from src.services.ai.audit import record_change
 from src.services.ai.common import lock_resource
 from src.services.ai.configuration_service import (
     AIConfigurationService,
@@ -96,6 +97,8 @@ class AIProfileService:
     def create_version(
         self,
         data: AIAgentProfileCreate,
+        *,
+        actor_id: UUID | None = None,
     ) -> AgentProfile:
         expected_code = expected_configuration_code(
             data.agent,
@@ -169,6 +172,7 @@ class AIProfileService:
         self.db.add(profile)
         self.db.flush()
 
+        record_change(self.db, actor_id, profile, "profile.created")
         return profile
 
     def history(

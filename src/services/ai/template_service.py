@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-
 from pathlib import Path
 from uuid import UUID
 
@@ -25,13 +24,13 @@ from src.schemas.ai_template import (
     AITemplateRead,
     AITemplateRecord,
 )
+from src.services.ai.audit import record_change
 from src.services.ai.common import (
     ensure_published,
     lock_resource,
     next_version,
     utc_now,
 )
-
 
 PROMPTS_ROOT = (
     PROJECT_ROOT / "src" / "ai" / "prompts"
@@ -202,6 +201,8 @@ class AITemplateService:
     def create_version(
         self,
         data: AITemplateCreate,
+        *,
+        actor_id: UUID | None = None,
     ) -> AITemplate:
         validate_json_schema(data.input_schema)
 
@@ -235,11 +236,14 @@ class AITemplateService:
         self.db.add(template)
         self.db.flush()
 
+        record_change(self.db, actor_id, template, "template.created")
         return template
 
     def publish(
         self,
         template_id: UUID,
+        *,
+        actor_id: UUID | None = None,
     ) -> AITemplate:
         template = self.get(template_id)
 
@@ -281,6 +285,7 @@ class AITemplateService:
 
         self.db.flush()
 
+        record_change(self.db, actor_id, template, "template.published")
         return template
 
     def current(
