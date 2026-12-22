@@ -42,6 +42,9 @@ class CurriculumContextItem(BaseModel):
 
     curriculum: CurriculumDetailRead
 
+    syllabi: dict[str, dict] = Field(
+        default_factory=dict
+    )
 
 class StudentCurriculumContextRead(BaseModel):
     study_plan_id: UUID
@@ -63,7 +66,7 @@ class StudentCurriculumContextRead(BaseModel):
 
 
 class AgentCurriculumContextRead(BaseModel):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 2
 
     captured_at: datetime
 

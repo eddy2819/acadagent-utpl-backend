@@ -2,8 +2,8 @@
 
 import math
 import unicodedata
-
 from dataclasses import dataclass
+from uuid import UUID
 
 from src.ai.configuration.privacy import (
     MAX_PRIVACY_DEPTH,
@@ -67,6 +67,7 @@ class AcademicPrivacyFilter:
         process_type: AIProcessType,
         fields: dict,
         filter_version: str,
+        policy_id: UUID | None = None,
     ) -> AISanitizedPayload:
         if filter_version != self.version:
             raise AIPolicyViolationError(
@@ -83,6 +84,7 @@ class AcademicPrivacyFilter:
             process_type=process_type,
             filter_version=filter_version,
             fields=sanitized,
+            policy_id=policy_id,
         )
 
         if not approved:

@@ -48,6 +48,7 @@ class AIPrivacyFilter(Protocol):
         process_type: AIProcessType,
         fields: dict,
         filter_version: str,
+        policy_id: UUID | None = None,
     ) -> AISanitizedPayload:
         ...
 
@@ -250,6 +251,7 @@ class AIConfigurationResolver:
                 process_type=resolved.process_type,
                 fields=payload,
                 filter_version=authorization.filter_version,
+                policy_id=authorization.policy_id,
             )
 
         else:

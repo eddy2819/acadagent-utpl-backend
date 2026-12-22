@@ -33,6 +33,9 @@ from src.api.v1.routers.tic import (
 from src.api.v1.routers.syllabi import (
     router as syllabi_router,
 )
+from src.api.v1.routers.syllabus_workflow import (
+    router as syllabus_workflow_router,
+)
 
 router = APIRouter()
 
@@ -42,6 +45,7 @@ router.include_router(routerAuth)
 router.include_router(ai_router)
 
 router.include_router(academic_context_router)
+router.include_router(syllabus_workflow_router)
 router.include_router(syllabi_router)
 router.include_router(routerStudyPlans)
 router.include_router(curricula_router)

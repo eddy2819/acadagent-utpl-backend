@@ -1,5 +1,7 @@
 """AI administration with session-local tables and no network model clients."""
 
+from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid4
@@ -18,13 +20,10 @@ from src.models.agent_profile import AgentProfile
 from src.models.ai_configuration import AIConfiguration
 from src.models.ai_policy import AIPolicy
 from src.models.ai_template import AITemplate
-from src.services.ai import template_service
-from src.services.ai.initialization_service import initialize_ai_configuration
-from datetime import UTC, datetime
-from decimal import Decimal
-
 from src.models.model_call import ModelCall
 from src.models.routing_decision import RoutingDecision
+from src.services.ai import template_service
+from src.services.ai.initialization_service import initialize_ai_configuration
 
 ROOT = "/api/v1/ai"
 
@@ -43,6 +42,8 @@ def test_admin_only(admin, role):
     admin.roles[0].code = role
     with TestClient(app) as client:
         assert client.get(ROOT + "/providers").status_code == 403
+        assert client.get(ROOT + "/diagnostics/ollama").status_code == 403
+        assert client.post(ROOT + "/privacy/reviews", json={}).status_code == 403
         assert client.post(ROOT + "/policies", json={}).status_code == 403
 
 
@@ -440,3 +441,132 @@ def test_invalid_diagnostic_period(catalog):
     )
 
     assert response.status_code == 422
+
+
+def test_local_review_workflow(catalog, monkeypatch):
+    import json
+    from importlib import import_module
+
+    import httpx
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy.orm import sessionmaker
+
+    from src.ai.configuration.privacy import POLICY_CODES, PRIVACY_FILTER_VERSION
+    from src.config import get_settings
+    from src.enums import AIProcessType
+    from src.integrations.ollama_client import OllamaClient
+    from src.services.ai.privacy_reviews import DatabaseApprovalRegistry
+
+    client, db = catalog
+    migration = import_module("migrations.versions.b72a901e4c32_privacy_reviews")
+    connection = db.get_bind()
+    assert (
+        connection.exec_driver_sql("SELECT current_schema()")
+        .scalar_one()
+        .startswith("pg_temp_")
+    )
+    with Operations.context(MigrationContext.configure(connection)):
+        migration.upgrade()
+    process = AIProcessType.COURSE_EQUIVALENCY
+    policy_id = uuid4()
+    with db.begin():
+        db.add(
+            AIPolicy(
+                id=policy_id,
+                code=POLICY_CODES[process].value,
+                process_type=process.value,
+                version=1,
+                allow_cloud=True,
+                allowed_fields=["source_syllabus"],
+                filter_version=PRIVACY_FILTER_VERSION,
+                approved_at=datetime.now(UTC),
+            )
+        )
+    settings = get_settings().model_copy(
+        update=dict(
+            ai_enabled=True,
+            ai_local_enabled=True,
+            ollama_verify_models=False,
+            ai_track_usage=True,
+        )
+    )
+    monkeypatch.setattr("src.services.ai.policy_service.get_settings", lambda: settings)
+    monkeypatch.setattr("src.api.v1.routers.ai.get_settings", lambda: settings)
+    flags = dict.fromkeys(
+        ("person", "identifier", "contact", "location", "health", "secret", "other"), False
+    )
+
+    def handler(request):
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "1.0"})
+        if request.url.path == "/api/ps":
+            return httpx.Response(200, json={"models": []})
+        assert request.url.path == "/api/chat"
+        assert b"private@example.org" not in request.content
+        return httpx.Response(
+            200,
+            json=dict(
+                model=settings.ollama_chat_model,
+                done=True,
+                done_reason="stop",
+                message=dict(
+                    role="assistant", content=json.dumps(flags)
+                ),
+                eval_count=3,
+            ),
+        )
+
+    local = OllamaClient(settings, transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(app.state, "ollama_client", local)
+    path = ROOT + "/privacy/reviews"
+    data = {
+        "process_type": process.value,
+        "fields": {"source_syllabus": "Redes private@example.org"},
+    }
+    result = client.post(path, json=data)
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    body = result.json()
+    assert body["fields"] == {"source_syllabus": "Redes [CORREO_OMITIDO]"}
+    url = path + "/" + body["review"]["id"]
+    decision = url + "/decision"
+    approval = {"action": "approve", "version": 1}
+    registry = DatabaseApprovalRegistry(
+        sessionmaker(bind=db.get_bind(), join_transaction_mode="create_savepoint")
+    )
+    params = dict(
+        process_type=process,
+        fields=body["fields"],
+        filter_version=PRIVACY_FILTER_VERSION,
+        policy_id=policy_id,
+    )
+    assert not registry.is_approved(**params)
+    assert client.post(decision, json=approval).json()["status"] == "approved"
+    assert client.get(url).json()["status"] == "approved"
+    assert registry.is_approved(**params)
+    assert not registry.is_approved(
+        **(params | {"fields": {"source_syllabus": "Otro"}})
+    )
+    assert not registry.is_approved(**(params | {"policy_id": uuid4()}))
+    assert client.post(decision, json=approval).status_code == 409
+    assert (
+        client.post(decision, json={"action": "revoke", "version": 2}).status_code
+        == 200
+    )
+    assert not registry.is_approved(**params)
+    flags["person"] = True
+    blocked = client.post(path, json=data).json()
+    assert blocked["fields"] is None
+    assert blocked["review"]["status"] == "blocked"
+    assert (
+        client.post(decision, json={"action": "approve", "version": 4}).status_code
+        == 409
+    )
+    report = client.get(ROOT + "/diagnostics/ollama")
+    assert report.status_code == 200
+    assert report.json()["worker_http_metrics"]["chat"]["output_tokens"] == 6
+    assert "Redes" not in report.text
+    client.portal.call(local.aclose)
+    with Operations.context(MigrationContext.configure(connection)):
+        migration.downgrade()

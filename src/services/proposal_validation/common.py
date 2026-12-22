@@ -74,7 +74,12 @@ def transaction(session):
         with write_transaction(session):
             yield
     except IntegrityError as exc:
-        if getattr(exc.orig, "sqlstate", None) not in {"23505", "23503", "23514"}:
+        if getattr(exc.orig, "sqlstate", None) not in {
+            "23505",
+            "23503",
+            "23514",
+            "23P01",
+        }:
             raise
         raise TicError(
             "tic_conflict", "Registro duplicado o incompatible con los datos actuales."

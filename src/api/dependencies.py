@@ -13,7 +13,6 @@ from src.ai.execution.concurrency import (
     AIConcurrencyController,
 )
 from src.ai.privacy.approval import (
-    ApprovedContentRegistry,
     ContentApproval,
 )
 from src.ai.privacy.sanitizer import (
@@ -43,6 +42,7 @@ from src.services.ai.model_call_service import (
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
+from src.services.ai.privacy_reviews import DatabaseApprovalRegistry
 from src.services.auth.security import read_access_token
 from src.services.auth.service import user_has_role
 from src.services.documents.academic_extraction import AcademicExtractionService
@@ -148,7 +148,7 @@ AIEmbeddings = Annotated[AIEmbeddingService, Depends(get_ai_embedding_service)]
 
 
 def get_ai_content_approval() -> ContentApproval:
-    return ApprovedContentRegistry()
+    return DatabaseApprovalRegistry(get_ai_session_factory())
 
 
 AIContentApproval = Annotated[

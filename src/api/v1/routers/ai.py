@@ -4,9 +4,10 @@ from collections.abc import Iterator
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
 
 from src.ai.configuration.runtime import get_ai_runtime
 from src.ai.exceptions import (
@@ -14,9 +15,11 @@ from src.ai.exceptions import (
     AIError,
     AIPolicyViolationError,
 )
+from src.ai.privacy.semantic import SemanticDetector
 from src.ai.prompts.documents.catalog import DOCUMENT_TEMPLATES
 from src.api.dependencies import (
     AIConcurrency,
+    AIPrivacy,
     AIProviders,
     CurrentUser,
     DatabaseSession,
@@ -50,13 +53,17 @@ from src.schemas.ai_privacy import AIPolicyCreate
 from src.schemas.ai_profile import AIAgentProfileCreate
 from src.schemas.ai_prompt import AITemplateCreate
 from src.schemas.ai_provider import AIProviderListRead
+from src.schemas.ai_review import ReviewDecision, ReviewInput, ReviewPreview, ReviewRead
 from src.schemas.ai_template import AITemplateRead
+from src.schemas.ollama_diagnostics import OllamaDiagnostics
 from src.services.ai.configuration_service import AIConfigurationService
 from src.services.ai.consistency import inspect_configuration
 from src.services.ai.diagnostics_service import (
     AIDiagnosticsService,
 )
+from src.services.ai.ollama_service import OllamaService
 from src.services.ai.policy_service import AIPolicyService
+from src.services.ai.privacy_reviews import PrivacyReviews
 from src.services.ai.profile_service import AIProfileService
 from src.services.ai.template_service import AITemplateService
 from src.services.auth.service import user_has_role
@@ -105,6 +112,70 @@ Admin = Annotated[User, Depends(require_admin)]
 router = APIRouter(
     prefix="/ai", tags=["AI administration"], dependencies=[Depends(require_admin)]
 )
+
+
+@router.get("/diagnostics/ollama")
+async def ollama_diagnostics(request: Request) -> OllamaDiagnostics:
+    client = request.app.state.ollama_client
+    controller = request.app.state.ollama_concurrency
+    service = OllamaService(client=client, settings=get_settings())
+    verification = await service.verify_models()
+    running = None
+    error = None
+    if verification.health.available:
+        try:
+            running = (await service.list_running_models()).models
+        except AIError as exc:
+            error = exc.code
+    return OllamaDiagnostics(
+        verification=verification,
+        running=running,
+        running_error=error,
+        concurrency_limit=controller.limit,
+        active=controller.active_requests,
+        waiting=controller.waiting_requests,
+        worker_http_metrics=client.metrics.snapshot()
+        if client.metrics.enabled
+        else None,
+    )
+
+
+@router.post("/privacy/reviews")
+async def review_content(
+    data: ReviewInput,
+    request: Request,
+    response: Response,
+    db: DatabaseSession,
+    actor: Admin,
+    privacy: AIPrivacy,
+) -> ReviewPreview:
+    response.headers["Cache-Control"] = "no-store"
+    service = PrivacyReviews(db)
+    fields = await run_in_threadpool(
+        privacy.prepare_for_review, process_type=data.process_type, fields=data.fields
+    )
+    policy_id = await run_in_threadpool(service.authorize, data.process_type, fields)
+    state = request.app.state
+    detector = SemanticDetector(
+        state.ollama_client, get_settings(), state.ollama_concurrency
+    )
+    categories = await detector.scan(fields)
+    review = await run_in_threadpool(
+        service.save, actor.id, data.process_type, fields, policy_id, categories
+    )
+    return ReviewPreview(review=review, fields=None if categories else fields)
+
+
+@router.get("/privacy/reviews/{review_id}")
+def read_review(review_id: UUID, db: DatabaseSession) -> ReviewRead:
+    return ReviewRead.model_validate(PrivacyReviews(db).get(review_id))
+
+
+@router.post("/privacy/reviews/{review_id}/decision")
+def decide_review(
+    review_id: UUID, data: ReviewDecision, db: DatabaseSession, actor: Admin
+) -> ReviewRead:
+    return PrivacyReviews(db).decide(actor.id, review_id, data)
 
 
 @router.get("/providers")

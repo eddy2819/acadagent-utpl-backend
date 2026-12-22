@@ -28,6 +28,14 @@ def serialize_curriculum(
                     "code": course.code,
                     "name": course.name,
                     "cycle": course.cycle,
+                                        "syllabus_available": (
+                        str(course.id)
+                        in item.syllabi
+                    ),
+
+                    "syllabus": item.syllabi.get(
+                        str(course.id)
+                    ),
 
                     "credits": (
                         str(course.credits)
@@ -102,6 +110,22 @@ def serialize_curriculum(
             if verification.academic_source_id
             else None
         ),
+
+        "syllabus_coverage": {
+            "total_courses": len(courses),
+
+            "available_syllabi": sum(
+                1
+                for course in courses
+                if course["syllabus_available"]
+            ),
+
+            "missing_syllabi": sum(
+                1
+                for course in courses
+                if not course["syllabus_available"]
+            ),
+        },
 
         "courses": courses,
     }
@@ -186,5 +210,15 @@ class AgentCurriculumService:
                 "allow_combined_itineraries": False,
 
                 "require_human_review": True,
+
+                                "require_syllabus_evidence": True,
+
+                "allow_invented_syllabus_contents": False,
+
+                "allow_missing_syllabus_as_negative_evidence": False,
+
+                "allow_syllabus_as_proof_of_course_completion": False,
+
+                "allow_reference_syllabus_as_student_training": False,
             },
         }

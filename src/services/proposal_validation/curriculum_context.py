@@ -1,6 +1,6 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime,date
 from uuid import UUID
-
+from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,9 @@ from src.services.proposal_validation.common import (
 from src.services.submissions.service import (
     get_submission,
 )
+from src.services.academic_catalog.syllabus_context import (
+    SyllabusContextService,
+)
 
 
 class CurriculumContextService:
@@ -49,6 +52,7 @@ class CurriculumContextService:
         self.db = db
 
         self.curricula = CurriculumService(db)
+        self.syllabi = SyllabusContextService(db)
 
         self.verification = (
             CurriculumVerificationService(db)
@@ -320,6 +324,49 @@ class CurriculumContextService:
 
         limitations = list(student.limitations)
 
+        capture_time = (
+            captured_at or datetime.now(UTC)
+        )
+
+        reference_date = capture_time.astimezone(
+            ZoneInfo("America/Guayaquil")
+        ).date()
+
+        primary = self._attach_syllabi(
+            student.primary_curriculum,
+            reference_date,
+        )
+
+        references = [
+            self._attach_syllabi(
+                reference,
+                reference_date,
+            )
+            for reference in references
+        ]
+
+        total_primary_courses = sum(
+            len(cycle.courses)
+            for cycle in primary.curriculum.cycles
+        )
+
+        if len(primary.syllabi) < total_primary_courses:
+            limitations.append(
+                "incomplete_primary_syllabus_coverage"
+            )
+
+        if any(
+            len(reference.syllabi)
+            < sum(
+                len(cycle.courses)
+                for cycle in reference.curriculum.cycles
+            )
+            for reference in references
+        ):
+            limitations.append(
+                "incomplete_reference_syllabus_coverage"
+            )
+
         if not references:
             limitations.append(
                 "no_authorized_reference_curricula"
@@ -336,9 +383,11 @@ class CurriculumContextService:
             )
 
         return AgentCurriculumContextRead(
-            captured_at=captured_at or datetime.now(UTC),
+            schema_version=2,
 
-            primary_curriculum=student.primary_curriculum,
+            captured_at=capture_time,
+
+            primary_curriculum=primary,
 
             reference_curricula=references,
 
@@ -444,3 +493,28 @@ class CurriculumContextService:
             )
 
         return result
+
+    def _attach_syllabi(
+        self,
+        item: CurriculumContextItem,
+        reference_date: date,
+    ) -> CurriculumContextItem:
+        curriculum = item.curriculum
+
+        course_ids = [
+            course.id
+            for cycle in curriculum.cycles
+            for course in cycle.courses
+        ]
+
+        syllabi = self.syllabi.for_courses(
+            study_plan_id=curriculum.plan.id,
+            course_ids=course_ids,
+            reference_date=reference_date,
+        )
+
+        return item.model_copy(
+            update={
+                "syllabi": syllabi
+            }
+        )

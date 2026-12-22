@@ -7,6 +7,15 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.db.base import Base
+from sqlalchemy import (
+    UniqueConstraint,
+    func,
+    text,
+)
+
+from sqlalchemy.dialects.postgresql import (
+    ExcludeConstraint,
+)
 
 
 class TargetSyllabus(Base):
@@ -37,6 +46,25 @@ class TargetSyllabus(Base):
         CheckConstraint(
             "competencies IS NULL OR jsonb_typeof(competencies) IN ('object', 'array')",
             name="ck_target_syllabi_competencies_structure",
+        ),
+                UniqueConstraint(
+            "study_plan_course_id",
+            "document_version_id",
+            name="uq_target_syllabus_course_document",
+        ),
+
+        ExcludeConstraint(
+            ("study_plan_course_id", "="),
+            (
+                func.daterange(
+                    text("valid_from"),
+                    text("valid_until"),
+                    text("'[]'"),
+                ),
+                "&&",
+            ),
+            using="gist",
+            name="ex_target_syllabus_validity",
         ),
     )
 
@@ -88,4 +116,13 @@ class TargetSyllabus(Base):
     valid_until: Mapped[date | None] = mapped_column(
         Date,
         nullable=True,
+    )
+    academic_source_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "academic_sources.id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+        index=True,
     )

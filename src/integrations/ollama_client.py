@@ -15,6 +15,7 @@ from src.ai.exceptions import (
     OllamaInvalidResponseError,
     OllamaTimeoutError,
 )
+from src.ai.observability.ollama import OllamaMetrics
 from src.ai.providers.ollama.errors import raise_for_ollama_status
 from src.schemas.ai_ollama_generation import (
     OllamaChatRequest,
@@ -31,6 +32,7 @@ class OllamaClient:
         transport: httpx.AsyncBaseTransport | None = None,
     ):
         self._settings = settings
+        self.metrics = OllamaMetrics(settings.ai_track_usage)
 
         self._transport = transport
 
@@ -273,19 +275,22 @@ class OllamaClient:
             not text.strip() for text in texts
         ):
             raise OllamaInvalidRequestError("Lote de embeddings inválido.")
-        return await self._request_json(
-            "POST",
-            "/api/embed",
-            payload={
-                "model": self._settings.ollama_embedding_model,
-                "input": list(texts),
-                "truncate": False,
-                "keep_alive": self._settings.ollama_keep_alive,
-            },
-            timeout_ms=min(timeout_ms, self._settings.ai_embedding_timeout_ms,
-                           self._settings.ollama_read_timeout_ms),
-            model_request=True,
-        )
+        with self.metrics.measure("embed") as capture:
+            response = await self._request_json(
+                "POST",
+                "/api/embed",
+                payload={
+                    "model": self._settings.ollama_embedding_model,
+                    "input": list(texts),
+                    "truncate": False,
+                    "keep_alive": self._settings.ollama_keep_alive,
+                },
+                timeout_ms=min(timeout_ms, self._settings.ai_embedding_timeout_ms,
+                               self._settings.ollama_read_timeout_ms),
+                model_request=True,
+            )
+            capture(response)
+            return response
 
     async def chat(
         self,
@@ -331,13 +336,16 @@ class OllamaClient:
                 None,
             )
 
-        return await self._request_json(
-            "POST",
-            "/api/chat",
-            payload=payload,
-            timeout_ms=effective_timeout,
-            model_request=True,
-        )
+        with self.metrics.measure("chat") as capture:
+            response = await self._request_json(
+                "POST",
+                "/api/chat",
+                payload=payload,
+                timeout_ms=effective_timeout,
+                model_request=True,
+            )
+            capture(response)
+            return response
 
     async def aclose(self) -> None:
         async with self._lock:

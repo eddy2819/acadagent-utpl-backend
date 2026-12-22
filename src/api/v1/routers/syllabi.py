@@ -114,28 +114,28 @@ def match_syllabus(
     )
 
 
-@router.post(
-    "/{study_plan_id}/courses/{course_id}/syllabi",
-    response_model=TargetSyllabusRead,
-    status_code=status.HTTP_201_CREATED,
-    summary="Registrar un sílabo institucional revisado",
-)
-def register_syllabus(
-    study_plan_id: UUID,
-    course_id: UUID,
-    data: InstitutionalSyllabusCreate,
-    session: DatabaseSession,
-    editor: CatalogEditor,
-) -> TargetSyllabusRead:
-    with transaction(session):
-        return SyllabusService(
-            session
-        ).register(
-            actor_id=editor.id,
-            study_plan_id=study_plan_id,
-            course_id=course_id,
-            data=data,
-        )
+# @router.post(
+#     "/{study_plan_id}/courses/{course_id}/syllabi",
+#     response_model=TargetSyllabusRead,
+#     status_code=status.HTTP_201_CREATED,
+#     summary="Registrar un sílabo institucional revisado",
+# )
+# def register_syllabus(
+#     study_plan_id: UUID,
+#     course_id: UUID,
+#     data: InstitutionalSyllabusCreate,
+#     session: DatabaseSession,
+#     editor: CatalogEditor,
+# ) -> TargetSyllabusRead:
+#     with transaction(session):
+#         return SyllabusService(
+#             session
+#         ).register(
+#             actor_id=editor.id,
+#             study_plan_id=study_plan_id,
+#             course_id=course_id,
+#             data=data,
+#         )
 
 
 @router.get(

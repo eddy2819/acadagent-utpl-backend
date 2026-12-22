@@ -49,6 +49,9 @@ def authorized_source_exists():
     return (
         select(AcademicSource.id)
         .where(
+            AcademicSource.id
+            == TargetSyllabus.academic_source_id,
+
             AcademicSource.document_version_id
             == TargetSyllabus.document_version_id,
 
@@ -56,13 +59,13 @@ def authorized_source_exists():
 
             or_(
                 AcademicSource.valid_until.is_(None),
+
                 AcademicSource.valid_until > now,
             ),
         )
         .correlate(TargetSyllabus)
         .exists()
     )
-
 
 def syllabus_in_period(
     reference_date: date,
@@ -424,7 +427,8 @@ class SyllabusService:
         )
 
         syllabus = TargetSyllabus(
-            **record.model_dump()
+            **record.model_dump(),
+            academic_source_id=data.academic_source_id,
         )
 
         self.db.add(syllabus)

@@ -2,9 +2,9 @@
 
 import hashlib
 import json
-
 from dataclasses import dataclass
 from typing import Protocol
+from uuid import UUID
 
 from src.enums import AIProcessType
 
@@ -41,6 +41,7 @@ class ContentApproval(Protocol):
         process_type: AIProcessType,
         filter_version: str,
         fields: dict,
+        policy_id: UUID | None = None,
     ) -> bool:
         ...
 
@@ -55,6 +56,7 @@ class ApprovedContentRegistry:
         process_type: AIProcessType,
         filter_version: str,
         fields: dict,
+        policy_id: UUID | None = None,
     ) -> bool:
         fingerprint = payload_fingerprint(
             process_type=process_type,

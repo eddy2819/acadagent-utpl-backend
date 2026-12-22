@@ -5,6 +5,7 @@ from src.models.academic_source import AcademicSource
 from src.models.agent_profile import AgentProfile
 from src.models.ai_configuration import AIConfiguration
 from src.models.ai_policy import AIPolicy
+from src.models.ai_privacy_review import AIPrivacyReview
 from src.models.ai_template import AITemplate
 from src.models.applicant_profile import ApplicantProfile
 from src.models.audit_event import AuditEvent
@@ -83,6 +84,9 @@ from src.models.user import User
 from src.models.user_role import UserRoleAssignment
 from src.models.verified_citation import VerifiedCitation
 from src.models.curriculum_review import CurriculumReview
+from src.models.syllabus_draft import SyllabusDraft
+from src.models.syllabus_revision import SyllabusRevision
+
 
 __all__ = [
     "CoursePrerequisite",
@@ -95,6 +99,7 @@ __all__ = [
     "AcademicProgram",
     "AIConfiguration",
     "AIPolicy",
+    "AIPrivacyReview",
     "AITemplate",
     "AcademicDomain",
     "AcademicPeriod",
@@ -143,6 +148,8 @@ __all__ = [
     "Submission",
     "SubmissionDocument",
     "SubmissionIssue",
+    "SyllabusDraft",
+    "SyllabusRevision",
     "TargetSyllabus",
     "TicAcademicProfile",
     "TicAppeal",
