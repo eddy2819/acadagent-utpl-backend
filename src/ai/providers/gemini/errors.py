@@ -144,6 +144,7 @@ def translate_gemini_error(
         return AIProviderTimeoutError(
             "Gemini excedió el tiempo permitido.",
             status_code=status,
+            retry_after_seconds=extract_retry_after(error),
         )
 
     if status in {500, 502, 503}:
@@ -166,6 +167,7 @@ def translate_gemini_error(
         return AIProviderConnectionError(
             "No se pudo completar la conexión con Gemini.",
             status_code=status,
+            retry_after_seconds=extract_retry_after(error),
         )
 
     return AIProviderError(

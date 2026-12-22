@@ -185,6 +185,66 @@ class AISettings(BaseSettings):
         allow_inf_nan=False,
     )
 
+        # ------------------------------------------------------
+    # Gemini operational validation
+    # ------------------------------------------------------
+
+    ai_validation_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=5,
+    )
+
+    ai_validation_delay_seconds: float = Field(
+        default=15.0,
+        ge=0,
+        le=300,
+        allow_inf_nan=False,
+    )
+
+    ai_validation_continue_on_recoverable_error: bool = True
+
+    ai_validation_retry_timeouts: bool = False
+
+    ai_validation_retry_connections: bool = False
+
+    ai_validation_max_retry_after_seconds: float = Field(
+        default=120.0,
+        ge=1,
+        le=600,
+        allow_inf_nan=False,
+    )
+
+    ai_validation_max_duration_ms: int = Field(
+        default=1800000,
+        ge=1000,
+        le=7200000,
+    )
+
+    # ------------------------------------------------------
+    # Gemini validation timeouts by institutional role
+    # ------------------------------------------------------
+
+    ai_validation_orchestrator_timeout_ms: TimeoutMilliseconds = (
+        120000
+    )
+
+    ai_validation_reviewer_timeout_ms: TimeoutMilliseconds = (
+        180000
+    )
+
+    ai_validation_final_reviewer_timeout_ms: TimeoutMilliseconds = (
+        240000
+    )
+
+    ai_validation_homologation_timeout_ms: TimeoutMilliseconds = (
+        180000
+    )
+
+    ai_validation_tic_timeout_ms: TimeoutMilliseconds = (
+        180000
+    )
+
     ai_workflow_version: VersionName = "1.0.0"
 
     # ------------------------------------------------------

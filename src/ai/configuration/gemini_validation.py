@@ -7,11 +7,11 @@ from src.enums import AIConfigurationCode
 from src.schemas.ai_supervision import AIReviewResult
 
 
-VALIDATION_VERSION = "1.0.0"
+VALIDATION_VERSION = "2.0.0"
 
 VALIDATION_MAX_OUTPUT_TOKENS = 2048
 
-VALIDATION_TIMEOUT_MS = 120000
+#VALIDATION_TIMEOUT_MS = 120000
 
 
 @dataclass(frozen=True, slots=True)
@@ -339,3 +339,19 @@ VALIDATION_CASES: tuple[GeminiValidationCase, ...] = (
 
 
 GEMINI_ROLES = frozenset(case.role for case in VALIDATION_CASES)
+VALIDATION_CASE_CODES = frozenset(
+    case.code
+    for case in VALIDATION_CASES
+)
+
+
+VALIDATION_CASE_INDEX = {
+    case.code: case
+    for case in VALIDATION_CASES
+}
+
+
+if len(VALIDATION_CASE_INDEX) != len(VALIDATION_CASES):
+    raise ValueError(
+        "Existen códigos duplicados en la validación de Gemini."
+    )

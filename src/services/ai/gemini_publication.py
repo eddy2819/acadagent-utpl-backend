@@ -53,25 +53,156 @@ class GeminiPublicationService:
         report: GeminiValidationReport,
     ) -> None:
         if report.version != VALIDATION_VERSION:
-            raise AIConfigurationError("Versión de validación incompatible.")
+            raise AIConfigurationError(
+                "Versión de validación incompatible."
+            )
+
+        if report.scope != "full":
+            raise AIConfigurationError(
+                "La publicación requiere una validación completa."
+            )
+
+        if any(
+            value is not None
+            for value in (
+                report.selected_model,
+                report.selected_role,
+                report.selected_case,
+            )
+        ):
+            raise AIConfigurationError(
+                "No se permite publicar una validación filtrada."
+            )
+
+        if report.stop_reason is not None:
+            raise AIConfigurationError(
+                "La validación fue interrumpida."
+            )
+
+        if report.pending > 0:
+            raise AIConfigurationError(
+                "Existen validaciones pendientes."
+            )
+
+        if report.failed > 0:
+            raise AIConfigurationError(
+                "Existen validaciones fallidas."
+            )
 
         if not report.successful:
-            raise AIConfigurationError("Existen validaciones fallidas.")
+            raise AIConfigurationError(
+                "La validación no fue satisfactoria."
+            )
 
         if not report.usage_complete:
-            raise AIConfigurationError("Faltan métricas de consumo.")
+            raise AIConfigurationError(
+                "Faltan métricas de consumo de los resultados."
+            )
+
+        if report.finished_at < report.started_at:
+            raise AIConfigurationError(
+                "El intervalo de validación es inválido."
+            )
+
+        age = utc_now() - report.finished_at
 
         if not (
-            timedelta(0) <= utc_now() - report.finished_at <= timedelta(minutes=15)
+            timedelta(0)
+            <= age
+            <= timedelta(minutes=15)
         ):
-            raise AIConfigurationError("La validación ha expirado.")
+            raise AIConfigurationError(
+                "La validación ha expirado."
+            )
 
-        expected = {(case.code, case.role) for case in VALIDATION_CASES}
+        expected = {
+            (case.code, case.role)
+            for case in VALIDATION_CASES
+        }
 
-        received = {(result.case_code, result.role) for result in report.results}
+        received = {
+            (result.case_code, result.role)
+            for result in report.results
+        }
 
-        if received != expected or len(report.results) != len(expected):
-            raise AIConfigurationError("La validación está incompleta o duplicada.")
+        if (
+            received != expected
+            or len(report.results) != len(expected)
+        ):
+            raise AIConfigurationError(
+                "La validación está incompleta o duplicada."
+            )
+
+        for result in report.results:
+            if result.status != "passed":
+                raise AIConfigurationError(
+                    "Existe un resultado no aprobado."
+                )
+
+            if result.error_code is not None:
+                raise AIConfigurationError(
+                    "Existe un error pendiente en la validación."
+                )
+
+            if result.attempts < 1:
+                raise AIConfigurationError(
+                    "Existe un caso sin intentos registrados."
+                )
+
+            if result.pending_reason is not None:
+                raise AIConfigurationError(
+                    "Existe un caso pendiente de ejecución."
+                )
+
+            if result.attempt_history:
+                if len(result.attempt_history) != result.attempts:
+                    raise AIConfigurationError(
+                        "El historial de intentos es inconsistente."
+                    )
+
+                last_attempt = result.attempt_history[-1]
+
+                if (
+                    last_attempt.status != "passed"
+                    or last_attempt.error_code is not None
+                ):
+                    raise AIConfigurationError(
+                        "El último intento no fue satisfactorio."
+                    )
+
+        if report.budget is not None:
+            budget = report.budget
+
+            if budget.calls != report.total_attempts:
+                raise AIConfigurationError(
+                    "La cantidad de llamadas es inconsistente."
+                )
+
+            if budget.calls > budget.max_calls:
+                raise AIConfigurationError(
+                    "Se excedió el presupuesto de llamadas."
+                )
+
+            if (
+                budget.reserved_output_tokens
+                > budget.max_output_tokens
+            ):
+                raise AIConfigurationError(
+                    "Se excedió el presupuesto de tokens."
+                )
+
+            if (
+                budget.model_time_ms
+                > budget.max_model_time_ms
+            ):
+                raise AIConfigurationError(
+                    "Se excedió el presupuesto de tiempo."
+                )
+
+            if budget.elapsed_ms > budget.max_duration_ms:
+                raise AIConfigurationError(
+                    "Se excedió la duración máxima."
+                )
 
     def _load_validated(
         self,
