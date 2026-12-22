@@ -15,15 +15,19 @@ from src.ai.observability.usage import AIUsageTracker
 from src.config import get_settings
 from src.models.model_call import ModelCall
 from src.models.routing_decision import RoutingDecision
+from src.schemas.ai_academic_review import ReviewOutcome
 from src.schemas.ai_execution import AIPreparedGeneration
 from src.schemas.ai_generation import (
     GenerationRequest,
     GenerationResponse,
 )
 from src.schemas.ai_resolution import AIResolvedExecution
+from src.schemas.ai_supervision import AIReviewResult
+from src.services.ai.academic_review import record_review
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
+from src.services.ai.review_rules import fingerprint
 
 
 class AIModelCallService:
@@ -197,7 +201,7 @@ class AIModelCallService:
         *,
         prepared: AIPreparedGeneration,
         response: GenerationResponse,
-    ) -> None:
+    ) -> ReviewOutcome | None:
         with self._sessions.begin() as db:
             call = self._get_locked(
                 db,
@@ -209,6 +213,11 @@ class AIModelCallService:
                 response,
             )
 
+            if response.content is not None:
+                call.parameters = {
+                    **(call.parameters or {}),
+                    "output_sha256": fingerprint(response.content),
+                }
             call.status = "succeeded"
 
             call.output_valid = True
@@ -223,6 +232,10 @@ class AIModelCallService:
                 ),
                 valid=True,
             )
+            if "review_scope" in (call.parameters or {}):
+                return record_review(db, call, prepared.request.execution_id,
+                                     AIReviewResult.model_validate(response.content))
+            return None
 
     def fail(
         self,
@@ -268,6 +281,8 @@ class AIModelCallService:
                     **(call.parameters or {}),
                     "attempts": attempts,
                 }
+
+            record_review(db, call, prepared.request.execution_id, None)
 
             if invalid_output:
                 call.output_valid = False

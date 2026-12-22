@@ -14,6 +14,7 @@ from src.ai.configuration.validators import (
     AIConfigurationValidator,
 )
 from src.ai.exceptions import (
+    AIConfigurationError,
     AIConfigurationNotFoundError,
 )
 from src.config import get_settings
@@ -257,6 +258,7 @@ class AIDefaultConfigurationFactory:
     def governance(self) -> AIGovernanceConfiguration:
         return AIGovernanceConfiguration(
             supervision=self.settings.supervision(),
+            execution_limits=self.settings.execution_limits(),
             anonymize_inputs=(
                 self.settings.ai_anonymize_inputs
             ),
@@ -289,14 +291,10 @@ class AIDefaultConfigurationFactory:
             self.document_extraction(),
             self.embeddings(),
         )
-
-        return MappingProxyType(
-            {
-                configuration.code: configuration
-
-                for configuration in configurations
-            }
-        )
+        catalog = {item.code: item for item in configurations}
+        if len(catalog) != len(configurations) or set(catalog) != set(AIConfigurationCode):
+            raise AIConfigurationError("El catálogo de roles está incompleto o duplicado.")
+        return MappingProxyType(catalog)
 
     @staticmethod
     def to_database_record(

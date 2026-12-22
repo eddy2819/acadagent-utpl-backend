@@ -55,6 +55,10 @@ class AIPolicyViolationError(AIError):
     code = "ai_policy_violation"
 
 
+class AIExecutionBudgetError(AIPolicyViolationError):
+    code = "ai_execution_budget_exhausted"
+
+
 class AIProviderError(AIError):
     """Normalized provider error without sensitive payloads."""
 

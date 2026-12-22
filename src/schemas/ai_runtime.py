@@ -16,7 +16,7 @@ from src.enums import (
     AIModelType,
     AIProvider,
 )
-from src.schemas.ai_supervision import AISupervisionConfiguration
+from src.schemas.ai_supervision import AISupervisionConfiguration, ExecutionLimits
 
 
 class GenerationParameters(BaseModel):
@@ -202,6 +202,7 @@ class AIGovernanceConfiguration(BaseModel):
     require_human_review: Literal[True]
 
     supervision: AISupervisionConfiguration
+    execution_limits: ExecutionLimits
 
     track_usage: bool
 

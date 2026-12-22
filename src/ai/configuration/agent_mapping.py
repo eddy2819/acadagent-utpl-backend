@@ -8,6 +8,7 @@ from src.enums import (
     AIConfigurationCode,
     AINode,
 )
+from src.schemas.ai_supervision import AISupervisionConfiguration
 
 # Control nodes run in Python and must never acquire a generative profile.
 SUPERVISION_CONTROL_NODES = frozenset(
@@ -72,52 +73,72 @@ DOCUMENT_NODES = frozenset(
 )
 
 
+CONTEXT_NODES = frozenset(
+    {
+        AINode.LOAD_CURRICULUM,
+        AINode.LOAD_PROFILE,
+        AINode.LOAD_RUBRIC,
+        AINode.LOAD_RULES,
+        AINode.RETRIEVE_EVIDENCE,
+    }
+)
+
+# Only these pairs require a versioned prompt and a generative profile.
+PROFILE_ROLES = MappingProxyType(
+    {
+        AIAgent.ORCHESTRATOR: MappingProxyType(
+            {
+                **ORCHESTRATOR_ROLES,
+                **dict.fromkeys(
+                    DOCUMENT_NODES, AIConfigurationCode.DOCUMENT_EXTRACTION
+                ),
+            }
+        ),
+        AIAgent.COURSE_EQUIVALENCY: MappingProxyType(
+            dict.fromkeys(HOMOLOGATION_NODES, AIConfigurationCode.HOMOLOGATION)
+        ),
+        AIAgent.TIC_VALIDATION: MappingProxyType(
+            dict.fromkeys(TIC_VALIDATION_NODES, AIConfigurationCode.TIC_VALIDATION)
+        ),
+    }
+)
+
 AGENT_NODES = MappingProxyType(
-    {
-        AIAgent.ORCHESTRATOR: ORCHESTRATOR_NODES,
-
-        AIAgent.COURSE_EQUIVALENCY: HOMOLOGATION_NODES,
-
-        AIAgent.TIC_VALIDATION: TIC_VALIDATION_NODES,
-    }
+    {agent: frozenset(roles) for agent, roles in PROFILE_ROLES.items()}
 )
 
 
-AGENT_CONFIGURATION_CODES = MappingProxyType(
-    {
-        AIAgent.COURSE_EQUIVALENCY: (
-            AIConfigurationCode.HOMOLOGATION
-        ),
-
-        AIAgent.TIC_VALIDATION: (
-            AIConfigurationCode.TIC_VALIDATION
-        ),
-    }
-)
-
-
-def expected_configuration_code(
-    agent: AIAgent,
-    node: AINode,
-) -> AIConfigurationCode:
-    if node in DOCUMENT_NODES:
-        if agent == AIAgent.ORCHESTRATOR:
-            return AIConfigurationCode.DOCUMENT_EXTRACTION
-
+def expected_configuration_code(agent: AIAgent, node: AINode) -> AIConfigurationCode:
+    """Resolve a generative profile. Never fall back to the planner."""
+    try:
+        return PROFILE_ROLES[agent][node]
+    except KeyError:
         raise AIConfigurationError(
-            "La extracción documental corresponde "
-            "al procesamiento compartido del orquestador."
-        )
+            f"El agente {agent.value} no admite un perfil generativo para {node.value}."
+        ) from None
 
-    supported_nodes = AGENT_NODES.get(agent)
 
-    if supported_nodes is None or node not in supported_nodes:
-        raise AIConfigurationError(
-            f"El nodo {node.value} no pertenece "
-            f"al agente {agent.value}."
-        )
-
+def node_configuration_code(agent: AIAgent, node: AINode) -> AIConfigurationCode | None:
+    """Return None only for known operations without a direct model call."""
     if agent == AIAgent.ORCHESTRATOR:
-        return ORCHESTRATOR_ROLES[node]
+        if node == AINode.GENERATE_EMBEDDINGS:
+            return AIConfigurationCode.EMBEDDINGS
+        if node in SUPERVISION_CONTROL_NODES or node in CONTEXT_NODES:
+            return None
+    return expected_configuration_code(agent, node)
 
-    return AGENT_CONFIGURATION_CODES[agent]
+
+def review_node_enabled(node: AINode, supervision: AISupervisionConfiguration) -> bool:
+    """Apply stage switches without substituting a different model."""
+    role = ORCHESTRATOR_ROLES.get(node)
+    if role == AIConfigurationCode.ORCHESTRATOR_FINAL_REVIEW:
+        return supervision.final_review_enabled
+    if role != AIConfigurationCode.ORCHESTRATOR_REVIEW:
+        return True
+    if node == AINode.REVIEW_AGENT_OUTPUT:
+        return supervision.review_each_agent_output
+    if node == AINode.REVIEW_CORRECTION:
+        return supervision.max_correction_cycles > 0
+    if node == AINode.CHECK_CONSISTENCY:
+        return supervision.review_enabled and supervision.check_consistency
+    return supervision.review_enabled

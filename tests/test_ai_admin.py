@@ -127,6 +127,39 @@ def test_seed_and_versions(catalog):
     assert client.get(ROOT + "/configurations/" + str(uuid4())).status_code == 404
 
 
+def test_published_node_catalog(catalog):
+    from src.ai.configuration.agent_mapping import AGENT_NODES
+    from src.ai.configuration.resolver import AIConfigurationResolver
+    from src.ai.configuration.runtime import get_ai_runtime
+    from src.ai.exceptions import AIConfigurationNotFoundError
+    from src.enums import AIAgent, AINode
+    from src.services.ai.configuration_service import AIConfigurationService
+
+    _, db = catalog
+    runtime = get_ai_runtime()
+    resolver = AIConfigurationResolver(db)
+    service = AIConfigurationService(db)
+    with db.begin():
+        initialize_ai_configuration(db)
+        with pytest.raises(AIConfigurationNotFoundError):
+            resolver.published_for_node(
+                AIAgent.ORCHESTRATOR, AINode.REVIEW_FINAL_REPORT, require_enabled=False
+            )
+        for row in db.scalars(select(AIConfiguration)).all():
+            service.publish(row.id)
+
+    pairs = [(agent, node) for agent, nodes in AGENT_NODES.items() for node in nodes]
+    pairs.append((AIAgent.ORCHESTRATOR, AINode.GENERATE_EMBEDDINGS))
+    resolved = set()
+    for agent, node in pairs:
+        published = resolver.published_for_node(agent, node, require_enabled=False)
+        assert published is not None
+        assert published == runtime.default_for_node(agent, node)
+        resolved.add(published.code)
+    assert resolved == set(AIConfigurationCode)
+    assert resolver.published_for_node(AIAgent.ORCHESTRATOR, AINode.HUMAN_REVIEW) is None
+
+
 def test_rollback(catalog):
     _, db = catalog
     with pytest.raises(RuntimeError), db.begin():

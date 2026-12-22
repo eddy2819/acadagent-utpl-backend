@@ -5,13 +5,13 @@ from sqlalchemy.orm import Session
 
 from src.ai.configuration.agent_mapping import (
     AGENT_NODES,
-    DOCUMENT_NODES,
     expected_configuration_code,
+    review_node_enabled,
 )
 from src.ai.configuration.privacy import PROCESS_FIELDS
 from src.ai.exceptions import AIError, AIPolicyViolationError
 from src.config import get_settings
-from src.enums import AIAgent, AIAllowedField, AIConfigurationCode, AIProcessType
+from src.enums import AIAllowedField, AIConfigurationCode, AIProcessType
 from src.models.agent_profile import AgentProfile
 from src.models.ai_configuration import AIConfiguration
 from src.models.ai_template import AITemplate
@@ -114,11 +114,13 @@ def inspect_configuration(db: Session) -> AIStatus:
         AgentProfile.workflow_version == report.workflow_version,
     )
     profiles = {(row.agent, row.node): row for row in rows}
+    supervision = settings.supervision()
     for agent, nodes in AGENT_NODES.items():
-        if agent == AIAgent.ORCHESTRATOR:
-            nodes = nodes | DOCUMENT_NODES
         for node in sorted(nodes):
             key = f"{agent.value}/{node.value}"
+            if not review_node_enabled(node, supervision):
+                report.profiles[key] = "disabled"
+                continue
             profile = profiles.get((agent.value, node.value))
             state = "missing"
             if profile is not None:

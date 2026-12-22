@@ -7,11 +7,14 @@ from sqlalchemy.orm import Session
 
 from src.ai.configuration.agent_mapping import (
     expected_configuration_code,
+    node_configuration_code,
+    review_node_enabled,
 )
 from src.ai.exceptions import (
     AIConfigurationError,
     AIPolicyViolationError,
 )
+from src.config import get_settings
 from src.enums import (
     AIAgent,
     AIAllowedField,
@@ -87,14 +90,30 @@ class AIConfigurationResolver:
             require_enabled=require_enabled,
         )
 
+    @staticmethod
+    def _require_active_node(node: AINode) -> None:
+        if not review_node_enabled(node, get_settings().supervision()):
+            raise AIConfigurationError(f"La revisión {node.value} está deshabilitada.")
+
+    def published_for_node(
+        self, agent: AIAgent, node: AINode, *, require_enabled: bool = True
+    ) -> AIRuntimeConfiguration | None:
+        """Inspect the current publication. Executions still use their pinned profile."""
+        code = node_configuration_code(agent, node)
+        if code is None:
+            return None
+        if require_enabled:
+            self._require_active_node(node)
+        return self.resolve_configuration(code, require_enabled=require_enabled)
+
     def resolve_embeddings(
         self,
     ) -> AIRuntimeConfiguration:
-        configuration = self.resolve_configuration(
-            AIConfigurationCode.EMBEDDINGS
+        configuration = self.published_for_node(
+            AIAgent.ORCHESTRATOR, AINode.GENERATE_EMBEDDINGS
         )
 
-        if configuration.mode != AIExecutionMode.LOCAL:
+        if configuration is None or configuration.mode != AIExecutionMode.LOCAL:
             raise AIConfigurationError(
                 "Los embeddings deben procesarse localmente."
             )
@@ -115,6 +134,7 @@ class AIConfigurationResolver:
         requested_fields: frozenset[AIAllowedField],
         priority: int = 1,
     ) -> AIResolvedExecution:
+        self._require_active_node(node)
         execution = self.profiles.get_execution(
             execution_id
         )

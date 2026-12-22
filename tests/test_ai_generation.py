@@ -48,6 +48,7 @@ def generation():
     executions = Mock()
 
     calls = Mock()
+    calls.complete.return_value = None
 
     validations = Mock()
 
@@ -110,6 +111,7 @@ def test_generation_success(generation):
     )
 
     assert result.output_valid is True
+    assert result.review is None
 
     assert result.model_call_id == (
         generation.prepared.model_call_id

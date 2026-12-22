@@ -1,7 +1,6 @@
 """Central academic AI generation service."""
 
 import asyncio
-
 from time import perf_counter
 
 from src.ai.exceptions import (
@@ -16,6 +15,7 @@ from src.schemas.ai_execution import (
     AIGenerationCommand,
     AIGenerationResult,
 )
+from src.schemas.ai_generation import GenerationResponse
 from src.services.ai.execution_service import (
     AIExecutionService,
 )
@@ -25,7 +25,7 @@ from src.services.ai.model_call_service import (
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
-from src.schemas.ai_generation import GenerationResponse
+
 
 class AIGenerationService:
     def __init__(
@@ -135,7 +135,7 @@ class AIGenerationService:
             ) from None
 
         try:
-            await asyncio.to_thread(
+            review = await asyncio.to_thread(
                 self._calls.complete,
                 prepared=prepared,
                 response=response,
@@ -154,6 +154,7 @@ class AIGenerationService:
             model_call_id=prepared.model_call_id,
             response=response,
             output_valid=True,
+            review=review,
         )
 
     @staticmethod

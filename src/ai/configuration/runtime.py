@@ -9,32 +9,30 @@ if TYPE_CHECKING:
         AIConfigurationResolver,
         AIPrivacyFilter,
     )
+from collections.abc import Mapping
 from functools import lru_cache
-from typing import Mapping
 
+from src.ai.configuration.agent_mapping import node_configuration_code
 from src.ai.configuration.defaults import (
     AIDefaultConfigurationFactory,
     get_ai_default_factory,
     get_default_ai_configurations,
 )
-
 from src.ai.configuration.registry import (
     AIProviderRegistry,
     get_ai_provider_registry,
 )
-
 from src.ai.configuration.validators import (
     AIConfigurationValidator,
 )
-
 from src.ai.exceptions import (
     AIConfigurationNotFoundError,
 )
-
 from src.enums import (
+    AIAgent,
     AIConfigurationCode,
+    AINode,
 )
-
 from src.schemas.ai_provider import (
     AIProviderListRead,
 )
@@ -79,6 +77,13 @@ class AIRuntime:
             )
 
         return configuration
+
+    def default_for_node(
+        self, agent: AIAgent, node: AINode
+    ) -> AIRuntimeConfiguration | None:
+        """Inspect defaults without enabling providers or bypassing execution profiles."""
+        code = node_configuration_code(agent, node)
+        return self.configuration(code) if code is not None else None
 
     def require_configured_provider(
         self,

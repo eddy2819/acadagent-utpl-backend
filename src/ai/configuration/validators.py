@@ -155,14 +155,14 @@ class AIConfigurationValidator:
             )
 
     @staticmethod
-    def _validate_execution_mode(
-        configuration: AIRuntimeConfiguration,
-    ) -> None:
-        if (
-            configuration.code in LOCAL_ONLY_ROLES
-            and configuration.mode != AIExecutionMode.LOCAL
-        ):
+    def _validate_execution_mode(configuration: AIRuntimeConfiguration) -> None:
+        # Only document extraction and embeddings have local implementations.
+        expected = (
+            AIExecutionMode.LOCAL
+            if configuration.code in LOCAL_ONLY_ROLES
+            else AIExecutionMode.CLOUD
+        )
+        if configuration.mode != expected:
             raise AIConfigurationError(
-                f"El rol {configuration.code.value} "
-                "debe ejecutarse localmente."
+                f"El rol {configuration.code.value} requiere el modo {expected.value}."
             )

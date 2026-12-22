@@ -12,7 +12,11 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings
 
-from src.schemas.ai_supervision import AISupervisionConfiguration, CorrectionLimit
+from src.schemas.ai_supervision import (
+    AISupervisionConfiguration,
+    CorrectionLimit,
+    ExecutionLimits,
+)
 
 ModelName = Annotated[
     str,
@@ -420,6 +424,17 @@ class AISettings(BaseSettings):
 
     ai_require_human_review: bool = True
 
+    ai_max_calls_per_execution: int = Field(default=64, ge=1, le=10000)
+    ai_max_output_tokens_per_execution: int = Field(default=131072, ge=1)
+    ai_max_model_time_ms_per_execution: int = Field(default=1800000, ge=1000)
+
+    def execution_limits(self) -> ExecutionLimits:
+        return ExecutionLimits(
+            max_calls=self.ai_max_calls_per_execution,
+            max_output_tokens=self.ai_max_output_tokens_per_execution,
+            max_model_time_ms=self.ai_max_model_time_ms_per_execution,
+        )
+
     ai_supervision_enabled: bool = True
     ai_review_enabled: bool = True
     ai_review_each_agent_output: bool = True
@@ -433,6 +448,8 @@ class AISettings(BaseSettings):
     ai_allow_automatic_final_decision: bool = False
 
     def supervision(self) -> AISupervisionConfiguration:
+        if self.ai_allow_automatic_final_decision:
+            raise ValueError("La decisión académica final no puede automatizarse.")
         return AISupervisionConfiguration(
             enabled=self.ai_supervision_enabled,
             review_enabled=self.ai_review_enabled,

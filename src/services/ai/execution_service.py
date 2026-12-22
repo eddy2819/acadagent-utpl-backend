@@ -6,27 +6,34 @@ from sqlalchemy.orm import (
     sessionmaker,
 )
 
+from src.ai.configuration.academic_review import REVIEW_VERSION
 from src.ai.configuration.resolver import (
     AIConfigurationResolver,
     AIPrivacyFilter,
 )
 from src.ai.exceptions import (
     AIConfigurationError,
+    AIExecutionBudgetError,
     AIExecutionStepNotFoundError,
     AIExecutionStepStateError,
     AIPolicyViolationError,
 )
+from src.config import get_settings
 from src.enums import (
     AIAgent,
     AIExecutionMode,
     AINode,
     AIProcessType,
 )
+from src.models.audit_event import AuditEvent
+from src.models.execution import Execution
 from src.models.execution_step import ExecutionStep
 from src.schemas.ai_execution import (
     AIGenerationCommand,
     AIPreparedGeneration,
 )
+from src.services.ai.academic_review import pause_for_human, policy_hash, prepare_review
+from src.services.ai.execution_budget import reserve_generation
 from src.services.ai.model_call_service import (
     AIModelCallService,
 )
@@ -71,13 +78,11 @@ class AIExecutionService:
 
             node = AINode(step.node)
 
-            execution = resolver.profiles.get_execution(
-                step.execution_id
-            )
+            execution = db.get(Execution, step.execution_id, with_for_update=True)
+            if execution is None or execution.status not in {"pending", "running"}:
+                raise AIExecutionStepStateError("Ejecución pausada o cerrada.")
 
-            process_type = AIProcessType(
-                execution.process_type
-            )
+            process_type = AIProcessType(execution.process_type)
 
             profile = resolver.profiles.bind_execution(
                 execution_id=step.execution_id,
@@ -86,16 +91,12 @@ class AIExecutionService:
                 priority=command.priority,
             )
 
-            configuration = (
-                resolver.configurations.resolve_published(
-                    profile.configuration_id,
-                    require_enabled=False,
-                )
+            configuration = resolver.configurations.resolve_published(
+                profile.configuration_id,
+                require_enabled=False,
             )
 
-            policy = resolver.policies.latest_approved(
-                process_type
-            )
+            policy = resolver.policies.latest_approved(process_type)
 
             if policy is None:
                 raise AIPolicyViolationError(
@@ -122,10 +123,12 @@ class AIExecutionService:
                         payload=command.serialized_payload(),
                     )
 
+                    reserve_generation(db, execution.id, request)
+                    review_scope = prepare_review(db, execution, node, command)
+
                     if request.output_schema is None:
                         raise AIConfigurationError(
-                            "Los procesos académicos requieren "
-                            "una salida estructurada."
+                            "Los procesos académicos requieren una salida estructurada."
                         )
 
             except (
@@ -140,16 +143,29 @@ class AIExecutionService:
                     reason_code=error.code,
                 )
 
+                if isinstance(error, AIExecutionBudgetError):
+                    pause_for_human(db, execution.id)
+                    db.add(
+                        AuditEvent(
+                            entity_type="executions",
+                            entity_id=execution.id,
+                            action="ai.review.human_review_required",
+                            details={
+                                "reason": error.code,
+                                "node": node.value,
+                                "step_id": str(step.id),
+                                "policy_hash": policy_hash(),
+                                "review_version": REVIEW_VERSION,
+                            },
+                        )
+                    )
                 blocked_error = error
 
             else:
                 decision = routing.allow(
                     step=step,
                     resolved=resolved,
-                    anonymized=(
-                        configuration.mode
-                        == AIExecutionMode.CLOUD
-                    ),
+                    anonymized=(configuration.mode == AIExecutionMode.CLOUD),
                 )
 
                 call = AIModelCallService.create(
@@ -158,6 +174,15 @@ class AIExecutionService:
                     resolved=resolved,
                     request=request,
                 )
+
+                metadata = {
+                    "review_version": REVIEW_VERSION,
+                    "governance_sha256": policy_hash(),
+                    "execution_limits": get_settings().execution_limits().model_dump(),
+                }
+                if review_scope is not None:
+                    metadata["review_scope"] = review_scope.model_dump(mode="json")
+                call.parameters = {**(call.parameters or {}), **metadata}
 
                 prepared = AIPreparedGeneration(
                     step_id=step.id,
@@ -171,9 +196,7 @@ class AIExecutionService:
             raise blocked_error
 
         if prepared is None:
-            raise AIConfigurationError(
-                "No se pudo preparar la ejecución."
-            )
+            raise AIConfigurationError("No se pudo preparar la ejecución.")
 
         return prepared
 
@@ -184,22 +207,16 @@ class AIExecutionService:
     ) -> ExecutionStep:
         statement = (
             select(ExecutionStep)
-            .where(
-                ExecutionStep.id == command.step_id
-            )
+            .where(ExecutionStep.id == command.step_id)
             .with_for_update()
         )
 
         step = db.scalar(statement)
 
         if step is None:
-            raise AIExecutionStepNotFoundError(
-                "El paso de ejecución no existe."
-            )
+            raise AIExecutionStepNotFoundError("El paso de ejecución no existe.")
 
         if step.status != "running":
-            raise AIExecutionStepStateError(
-                "El paso debe encontrarse en ejecución."
-            )
+            raise AIExecutionStepStateError("El paso debe encontrarse en ejecución.")
 
         return step

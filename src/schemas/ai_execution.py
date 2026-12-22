@@ -11,6 +11,7 @@ from pydantic import (
 )
 
 from src.enums import AIAllowedField
+from src.schemas.ai_academic_review import ReviewOutcome
 from src.schemas.ai_generation import (
     GenerationRequest,
     GenerationResponse,
@@ -36,6 +37,7 @@ class AIGenerationCommand(AIExecutionContract):
     )
 
     priority: PositiveInt = 1
+    review_target_call_id: UUID | None = None
 
     @property
     def requested_fields(
@@ -79,3 +81,4 @@ class AIGenerationResult(AIExecutionContract):
     )
 
     output_valid: bool
+    review: ReviewOutcome | None = None

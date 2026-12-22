@@ -9,6 +9,14 @@ from src.enums import AIReviewDecision, AIReviewSeverity
 CorrectionLimit = Annotated[int, Field(ge=0, le=10)]
 
 
+class ExecutionLimits(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_calls: int = Field(ge=1, le=10000)
+    max_output_tokens: int = Field(ge=1)
+    max_model_time_ms: int = Field(ge=1000)
+
+
 class AISupervisionConfiguration(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

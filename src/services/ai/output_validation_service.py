@@ -3,8 +3,10 @@
 import json
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from src.ai.configuration.academic_review import REVIEW_NODES
 from src.ai.exceptions import (
     AIConfigurationError,
     AIOutputBlockedError,
@@ -17,6 +19,7 @@ from src.enums import AINode
 from src.models.output_validation import OutputValidation
 from src.schemas.ai_execution import AIPreparedGeneration
 from src.schemas.ai_generation import GenerationResponse
+from src.schemas.ai_supervision import AIReviewResult
 from src.schemas.syllabus_extraction import PageFragment
 from src.services.ai.policy_service import (
     reject_restricted_fields,
@@ -53,6 +56,12 @@ class AIOutputValidationService:
         self._validate_privacy(response)
 
         node = prepared.resolved.node
+        if node in REVIEW_NODES:
+            try:
+                AIReviewResult.model_validate(response.content)
+            except ValidationError:
+                raise AIOutputValidationError("La recomendación de revisión es inválida.") from None
+
         spec = DOCUMENT_TEMPLATES.get(node)
         if spec and prepared.resolved.template.code == spec.code:
             payload = json.loads(prepared.request.input_text)
