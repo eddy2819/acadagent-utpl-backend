@@ -477,3 +477,8 @@ async def main() -> int:
 
     finally:
         await provider.aclose()
+
+if __name__ == "__main__":
+    sys.exit(
+        asyncio.run(main())
+    )
