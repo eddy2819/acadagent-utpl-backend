@@ -14,6 +14,15 @@ from pydantic import (
 from src.schemas.common import NonBlankText, PositiveInteger
 
 
+class ProviderVerification(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    provider: Literal["google", "ollama"]
+    model: NonBlankText
+    checked_at: AwareDatetime
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    model_digest: NonBlankText | None = None
+
+
 class AIConfigurationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
@@ -27,6 +36,7 @@ class AIConfigurationRead(BaseModel):
     timeout_ms: int
     max_retries: int
     published_at: datetime | None
+    verification: ProviderVerification | None = None
 
 
 class AIConfigurationRecord(BaseModel):

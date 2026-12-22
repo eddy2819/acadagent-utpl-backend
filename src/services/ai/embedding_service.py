@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 from time import perf_counter
+from uuid import UUID
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -34,14 +35,23 @@ class AIEmbeddingService:
         self._provider = provider
         self._settings = settings
 
-    def _resolve(self) -> AIRuntimeConfiguration:
-        with self._sessions() as db:
-            return AIConfigurationResolver(db).resolve_embeddings()
+    def _resolve(self, execution_id: UUID | None) -> AIRuntimeConfiguration:
+        if execution_id is None:
+            with self._sessions() as db:
+                return AIConfigurationResolver(db).resolve_embeddings()
+        with self._sessions.begin() as db:
+            return AIConfigurationResolver(db).resolve_embeddings(
+                execution_id=execution_id
+            )
 
-    async def embed_one(self, text: str) -> EmbeddingResult:
-        return await self.embed_many((text,))
+    async def embed_one(
+        self, text: str, *, execution_id: UUID | None = None
+    ) -> EmbeddingResult:
+        return await self.embed_many((text,), execution_id=execution_id)
 
-    async def embed_many(self, texts: Sequence[str]) -> EmbeddingResult:
+    async def embed_many(
+        self, texts: Sequence[str], *, execution_id: UUID | None = None
+    ) -> EmbeddingResult:
         if isinstance(texts, (str, bytes)):
             raise ValueError("Para un único texto utiliza embed_one().")
         request = EmbeddingRequest(texts=tuple(texts))
@@ -51,7 +61,7 @@ class AIEmbeddingService:
         started = perf_counter()
         try:
             async with asyncio.timeout(self._settings.ai_execution_timeout_ms / 1000):
-                config = await asyncio.to_thread(self._resolve)
+                config = await asyncio.to_thread(self._resolve, execution_id)
                 return await self._generate(request, config, started)
         except TimeoutError:
             raise AIExecutionDeadlineError(

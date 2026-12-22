@@ -1,5 +1,7 @@
 """Create missing defaults without publishing or replacing administrator choices."""
 
+from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,9 @@ from src.services.ai.common import lock_resource
 from src.services.ai.configuration_service import AIConfigurationService
 
 
-def initialize_ai_configuration(db: Session) -> dict[str, str]:
+def initialize_ai_configuration(
+    db: Session, *, actor_id: UUID | None = None
+) -> dict[str, str]:
     factory = get_ai_default_factory()
     service = AIConfigurationService(db)
     results = {}
@@ -24,6 +28,6 @@ def initialize_ai_configuration(db: Session) -> dict[str, str]:
         if existing is not None:
             results[code.value] = "preserved"
             continue
-        service.create_version(factory.to_database_record(default))
+        service.create_version(factory.to_database_record(default), actor_id=actor_id)
         results[code.value] = "created"
     return results

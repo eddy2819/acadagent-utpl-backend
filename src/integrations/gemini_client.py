@@ -186,6 +186,22 @@ class GeminiClient:
 
         raise failure
 
+    async def verify_model(self, name: str) -> None:
+        """Check model visibility and generation support using metadata only."""
+        self._registry.get_model(AIProvider.GOOGLE, name)
+        client = self._get_client()
+        try:
+            async with asyncio.timeout(self._settings.ai_default_timeout_ms / 1000):
+                model = await client.aio.models.get(model=name)
+        except Exception:
+            raise AIProviderResponseError(
+                "No se pudo verificar el modelo Gemini."
+            ) from None
+        if (model.name or "").removeprefix(
+            "models/"
+        ) != name or "generateContent" not in (model.supported_actions or []):
+            raise AIConfigurationError("El modelo Gemini no admite generación.")
+
     async def count_tokens(
         self,
         request: GenerationRequest,

@@ -28,8 +28,16 @@ from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
 from src.config import get_settings
 from src.core.exceptions import AppError
 from src.db.transactions import write_transaction
-from src.enums import AIAgent, AIConfigurationCode, AINode, AIProcessType, UserRole
+from src.enums import (
+    AIAgent,
+    AIConfigurationCode,
+    AINode,
+    AIProcessType,
+    AIProvider,
+    UserRole,
+)
 from src.models.agent_profile import AgentProfile
+from src.models.ai_configuration import AIConfiguration
 from src.models.ai_policy import AIPolicy
 from src.models.ai_template import AITemplate
 from src.models.audit_event import AuditEvent
@@ -41,13 +49,18 @@ from src.schemas.ai_admin import (
     ConfigurationCreate,
     ConfigurationVersion,
 )
-from src.schemas.ai_configuration import AIConfigurationRead, AIConfigurationRecord
+from src.schemas.ai_configuration import (
+    AIConfigurationRead,
+    AIConfigurationRecord,
+    ProviderVerification,
+)
 from src.schemas.ai_diagnostics import (
     AIModelCallPage,
     AIModelUsage,
     AIRuntimeDiagnostics,
     AIUsageSummary,
 )
+from src.schemas.ai_institutional import CatalogDiagnostics, SupervisionRead
 from src.schemas.ai_policy import AIPolicyRead
 from src.schemas.ai_privacy import AIPolicyCreate
 from src.schemas.ai_profile import AIAgentProfileCreate
@@ -61,10 +74,17 @@ from src.services.ai.consistency import inspect_configuration
 from src.services.ai.diagnostics_service import (
     AIDiagnosticsService,
 )
+from src.services.ai.initialization_service import initialize_ai_configuration
+from src.services.ai.institutional_diagnostics import (
+    check_providers,
+    inspect_catalog,
+    supervision_summary,
+)
 from src.services.ai.ollama_service import OllamaService
 from src.services.ai.policy_service import AIPolicyService
 from src.services.ai.privacy_reviews import PrivacyReviews
 from src.services.ai.profile_service import AIProfileService
+from src.services.ai.provider_verification import verify_google, verify_local
 from src.services.ai.template_service import AITemplateService
 from src.services.auth.service import user_has_role
 
@@ -112,6 +132,24 @@ Admin = Annotated[User, Depends(require_admin)]
 router = APIRouter(
     prefix="/ai", tags=["AI administration"], dependencies=[Depends(require_admin)]
 )
+
+
+@router.get("/supervision")
+def supervision() -> SupervisionRead:
+    return supervision_summary()
+
+
+@router.get("/diagnostics/institutional")
+def institutional_diagnostics(db: DatabaseSession) -> CatalogDiagnostics:
+    return inspect_catalog(db).report
+
+
+@router.post("/diagnostics/institutional/verify")
+async def verify_institutional(request: Request, db: DatabaseSession) -> CatalogDiagnostics:
+    snapshot = await run_in_threadpool(inspect_catalog, db)
+    state = request.app.state
+    ollama = OllamaService(client=state.ollama_client, settings=get_settings())
+    return await check_providers(snapshot, ollama, state.gemini_client)
 
 
 @router.get("/diagnostics/ollama")
@@ -231,6 +269,12 @@ def create_configuration(
         return _create(AIConfigurationService(db), user.id, data.code, data)
 
 
+@router.post("/configurations/initialize")
+def initialize_configurations(db: DatabaseSession, user: Admin) -> dict[str, str]:
+    with write_transaction(db):
+        return initialize_ai_configuration(db, actor_id=user.id)
+
+
 @router.get("/configurations/{uid}")
 def configuration(uid: UUID, db: DatabaseSession) -> AIConfigurationRead:
     return AIConfigurationRead.model_validate(AIConfigurationService(db).get(uid))
@@ -247,13 +291,45 @@ def new_version(
         )
 
 
+async def _check_provider(
+    request: Request, service: AIConfigurationService, row: AIConfiguration
+) -> ProviderVerification:
+    runtime = service.to_runtime(row, require_enabled=True)
+    state = request.app.state
+    if runtime.provider == AIProvider.OLLAMA:
+        report = await OllamaService(
+            client=state.ollama_client, settings=get_settings()
+        ).verify_models()
+        return verify_local(runtime, report)
+    return await verify_google(runtime, state.gemini_client)
+
+
+@router.post("/configurations/{uid}/verify")
+async def verify_configuration(
+    uid: UUID, request: Request, db: DatabaseSession
+) -> ProviderVerification:
+    service = AIConfigurationService(db)
+    row = await run_in_threadpool(service.get, uid)
+    return await _check_provider(request, service, row)
+
+
 @router.post("/configurations/{uid}/publish")
-def publish_configuration(
-    uid: UUID, db: DatabaseSession, user: Admin
+async def publish_configuration(
+    uid: UUID, request: Request, db: DatabaseSession, user: Admin
 ) -> AIConfigurationRead:
-    with write_transaction(db):
-        row = AIConfigurationService(db).publish(uid, actor_id=user.id)
+    service = AIConfigurationService(db)
+    row = await run_in_threadpool(service.get, uid)
+    if row.published_at is not None:
         return AIConfigurationRead.model_validate(row)
+    check = await _check_provider(request, service, row)
+    actor_id = user.id
+
+    def publish() -> AIConfigurationRead:
+        with write_transaction(db):
+            published = service.publish(uid, actor_id=actor_id, verification=check)
+            return AIConfigurationRead.model_validate(published)
+
+    return await run_in_threadpool(publish)
 
 
 @router.get("/configurations/{uid}/history")

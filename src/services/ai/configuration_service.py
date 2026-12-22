@@ -1,5 +1,6 @@
 """Versioned AI model configuration management."""
 
+from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -26,6 +27,7 @@ from src.models.ai_configuration import AIConfiguration
 from src.schemas.ai_configuration import (
     AIConfigurationRead,
     AIConfigurationRecord,
+    ProviderVerification,
 )
 from src.schemas.ai_runtime import (
     AIRuntimeConfiguration,
@@ -39,6 +41,7 @@ from src.services.ai.common import (
     next_version,
     utc_now,
 )
+from src.services.ai.provider_verification import runtime_fingerprint
 
 
 class AIConfigurationService:
@@ -201,11 +204,10 @@ class AIConfigurationService:
         self,
         configuration_id: UUID,
         *,
+        verification: ProviderVerification | None = None,
         actor_id: UUID | None = None,
     ) -> AIConfiguration:
-        configuration = self.get(
-            configuration_id
-        )
+        configuration = self.get(configuration_id)
 
         lock_resource(
             self.db,
@@ -231,13 +233,24 @@ class AIConfigurationService:
         )
 
         if newer_version is not None:
+            raise AIConfigurationError("Ya existe una versión posterior publicada.")
+
+        runtime = self.to_runtime(configuration, require_enabled=True)
+        now = utc_now()
+        if (
+            verification is None
+            or verification.provider != configuration.provider
+            or verification.model != configuration.model
+            or verification.fingerprint != runtime_fingerprint(runtime)
+            or not timedelta(0) <= now - verification.checked_at <= timedelta(minutes=5)
+            or (runtime.provider == AIProvider.OLLAMA and not verification.model_digest)
+        ):
             raise AIConfigurationError(
-                "Ya existe una versión posterior publicada."
+                "Verificación del proveedor ausente, vencida o incompatible."
             )
 
-        self.to_runtime(configuration)
-
-        configuration.published_at = utc_now()
+        configuration.verification = verification.model_dump(mode="json")
+        configuration.published_at = now
 
         self.db.flush()
 

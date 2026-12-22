@@ -15,6 +15,7 @@ from src.models.case_file_assignment import CaseFileAssignment
 from src.models.case_file_status_history import CaseFileStatusHistory
 from src.models.course_domain import CourseDomain
 from src.models.course_prerequisite import CoursePrerequisite
+from src.models.curriculum_review import CurriculumReview
 from src.models.delivery_mode import DeliveryMode
 from src.models.document import Document
 from src.models.document_artifact import DocumentArtifact
@@ -23,6 +24,7 @@ from src.models.document_import_item import DocumentImportItem
 from src.models.document_processing import DocumentProcessing
 from src.models.document_version import DocumentVersion
 from src.models.execution import Execution
+from src.models.execution_embedding_config import ExecutionEmbeddingConfig
 from src.models.execution_input import ExecutionInput
 from src.models.execution_profile import ExecutionProfile
 from src.models.execution_step import ExecutionStep
@@ -55,6 +57,8 @@ from src.models.study_plan_course import StudyPlanCourse
 from src.models.submission import Submission
 from src.models.submission_document import SubmissionDocument
 from src.models.submission_issue import SubmissionIssue
+from src.models.syllabus_draft import SyllabusDraft
+from src.models.syllabus_revision import SyllabusRevision
 from src.models.target_syllabus import TargetSyllabus
 from src.models.tic_academic_profile import TicAcademicProfile
 from src.models.tic_appeal import TicAppeal
@@ -83,10 +87,6 @@ from src.models.tool_call import ToolCall
 from src.models.user import User
 from src.models.user_role import UserRoleAssignment
 from src.models.verified_citation import VerifiedCitation
-from src.models.curriculum_review import CurriculumReview
-from src.models.syllabus_draft import SyllabusDraft
-from src.models.syllabus_revision import SyllabusRevision
-
 
 __all__ = [
     "CoursePrerequisite",
@@ -119,6 +119,7 @@ __all__ = [
     "Execution",
     "ExecutionInput",
     "ExecutionProfile",
+    "ExecutionEmbeddingConfig",
     "ExecutionStep",
     "FragmentIndexing",
     "HumanReview",

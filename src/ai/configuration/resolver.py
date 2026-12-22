@@ -24,6 +24,8 @@ from src.enums import (
     AIProcessType,
     AIProvider,
 )
+from src.models.execution import Execution
+from src.models.execution_embedding_config import ExecutionEmbeddingConfig
 from src.schemas.ai_generation import GenerationRequest
 from src.schemas.ai_privacy import AISanitizedPayload
 from src.schemas.ai_resolution import AIResolvedExecution
@@ -107,21 +109,39 @@ class AIConfigurationResolver:
         return self.resolve_configuration(code, require_enabled=require_enabled)
 
     def resolve_embeddings(
-        self,
+        self, *, execution_id: UUID | None = None
     ) -> AIRuntimeConfiguration:
-        configuration = self.published_for_node(
-            AIAgent.ORCHESTRATOR, AINode.GENERATE_EMBEDDINGS
-        )
+        if execution_id is None:
+            configuration = self.published_for_node(
+                AIAgent.ORCHESTRATOR, AINode.GENERATE_EMBEDDINGS
+            )
+        else:
+            execution = self.db.get(
+                Execution, execution_id, with_for_update=True, populate_existing=True
+            )
+            if execution is None or execution.status not in {"pending", "running"}:
+                raise AIConfigurationError("La ejecución no admite vectorización.")
+            binding = self.db.get(ExecutionEmbeddingConfig, execution_id)
+            if binding is None:
+                current = self.configurations.current(AIConfigurationCode.EMBEDDINGS)
+                binding = ExecutionEmbeddingConfig(
+                    execution_id=execution_id, configuration_id=current.id
+                )
+                self.db.add(binding)
+            configuration = self.configurations.resolve_published(
+                binding.configuration_id
+            )
+            if configuration.code != AIConfigurationCode.EMBEDDINGS:
+                raise AIConfigurationError(
+                    "Configuración de vectorización incompatible."
+                )
+            self.db.flush()
 
         if configuration is None or configuration.mode != AIExecutionMode.LOCAL:
-            raise AIConfigurationError(
-                "Los embeddings deben procesarse localmente."
-            )
+            raise AIConfigurationError("Los embeddings deben procesarse localmente.")
 
         if configuration.embedding is None:
-            raise AIConfigurationError(
-                "Configuración de embeddings incompleta."
-            )
+            raise AIConfigurationError("Configuración de embeddings incompleta.")
 
         return configuration
 

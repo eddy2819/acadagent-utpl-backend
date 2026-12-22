@@ -8,7 +8,7 @@ from src.ai.configuration.agent_mapping import (
     expected_configuration_code,
     review_node_enabled,
 )
-from src.ai.configuration.privacy import PROCESS_FIELDS
+from src.ai.configuration.privacy import PRIVACY_FILTER_VERSION, PROCESS_FIELDS
 from src.ai.exceptions import AIError, AIPolicyViolationError
 from src.config import get_settings
 from src.enums import AIAllowedField, AIConfigurationCode, AIProcessType
@@ -88,13 +88,18 @@ def inspect_configuration(db: Session) -> AIStatus:
             fields = {AIAllowedField(field) for field in policy.allowed_fields}
             if not fields or not fields.issubset(PROCESS_FIELDS[process]):
                 raise ValueError
-            state = "cloud_allowed" if policy.allow_cloud else "local_only"
+            if policy.filter_version != PRIVACY_FILTER_VERSION:
+                state = "filter_mismatch"
+            elif policy.allow_cloud and AIAllowedField.EVALUATION_RESULTS not in fields:
+                state = "review_input_not_allowed"
+            else:
+                state = "cloud_allowed" if policy.allow_cloud else "local_only"
         except AIPolicyViolationError:
             state = "missing_or_expired"
         except (TypeError, ValueError):
             state = "invalid"
         report.policies[process.value] = state
-        if state in {"invalid", "missing_or_expired"}:
+        if state not in {"cloud_allowed", "local_only"}:
             report.issues.append(f"policy:{process.value}:{state}")
 
     for code, template in _current(db, AITemplate).items():
@@ -137,7 +142,13 @@ def inspect_configuration(db: Session) -> AIStatus:
                         or profile.token_limit > runtime.generation.max_output_tokens
                     ):
                         raise ValueError
-                    state = "valid"
+                    current = published.get(runtime.code.value)
+                    state = (
+                        "valid"
+                        if current is not None
+                        and current.id == profile.configuration_id
+                        else "older_configuration"
+                    )
                 except (AIError, ValueError, OSError, TypeError):
                     state = "invalid"
             report.profiles[key] = state
