@@ -25,7 +25,7 @@ from src.services.ai.model_call_service import (
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
-
+from src.schemas.ai_generation import GenerationResponse
 
 class AIGenerationService:
     def __init__(
@@ -83,6 +83,21 @@ class AIGenerationService:
             raise
 
         except AIError as error:
+            error_response = getattr(
+                error,
+                "response",
+                None,
+            )
+
+            if (
+                response is None
+                and isinstance(
+                    error_response,
+                    GenerationResponse,
+                )
+            ):
+                response = error_response
+
             await asyncio.to_thread(
                 self._calls.fail,
                 prepared=prepared,

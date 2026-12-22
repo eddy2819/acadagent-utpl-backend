@@ -31,7 +31,7 @@ from src.schemas.ai_generation import (
     GenerationRequest,
     GenerationResponse,
 )
-
+from src.ai.exceptions import AIProviderResponseError
 
 T = TypeVar("T")
 
@@ -48,6 +48,20 @@ class ProviderExecutionResult(Generic[T]):
 
     retry_wait_ms: int
 
+class GeminiInvalidOutputError(AIProviderResponseError):
+    code = "gemini_invalid_output"
+
+    def __init__(
+        self,
+        response: GenerationResponse,
+    ):
+        super().__init__(
+            "Gemini devolvió una respuesta inválida."
+        )
+
+        self.response = response
+
+        self.attempts = response.attempts
 
 class GeminiProvider:
     def __init__(
@@ -205,11 +219,32 @@ class GeminiProvider:
             operation,
         )
 
-        response = self._response_adapter.normalize(
-            request=request,
-            interaction=result.value,
-            latency_ms=result.latency_ms,
-        )
+        try:
+            response = self._response_adapter.normalize(
+                request=request,
+                interaction=result.value,
+                latency_ms=result.latency_ms,
+            )
+
+        except AIProviderResponseError:
+            usage = self._response_adapter.extract_usage(
+                result.value
+            )
+
+            failed_response = GenerationResponse(
+                provider=self.provider,
+                model=request.model,
+                status="failed",
+                usage=usage,
+                latency_ms=result.latency_ms,
+                attempts=result.attempts,
+                queue_wait_ms=result.queue_wait_ms,
+                retry_wait_ms=result.retry_wait_ms,
+            )
+
+            raise GeminiInvalidOutputError(
+                failed_response
+            ) from None
 
         return response.model_copy(
             update={

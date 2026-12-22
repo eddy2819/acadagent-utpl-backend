@@ -271,6 +271,18 @@ class AISettings(BaseSettings):
 
     ai_track_costs: bool = True
 
+    ai_pricing_tier: Literal[
+        "free",
+        "standard",
+        "unconfigured",
+    ] = "unconfigured"
+
+    ai_diagnostics_max_days: int = Field(
+        default=90,
+        ge=1,
+        le=365,
+    )
+
     # ------------------------------------------------------
     # Validation
     # ------------------------------------------------------

@@ -105,7 +105,7 @@ class GeminiResponseAdapter:
             interaction,
         )
 
-        usage = self._extract_usage(
+        usage = self.extract_usage(
             interaction
         )
 
@@ -259,7 +259,7 @@ class GeminiResponseAdapter:
         return content
 
     @staticmethod
-    def _extract_usage(
+    def extract_usage(
         interaction: Any,
     ) -> GenerationUsage:
         usage = read_value(

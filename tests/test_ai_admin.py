@@ -1,11 +1,12 @@
 """AI administration with session-local tables and no network model clients."""
 
 from types import SimpleNamespace
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
@@ -19,6 +20,11 @@ from src.models.ai_policy import AIPolicy
 from src.models.ai_template import AITemplate
 from src.services.ai import template_service
 from src.services.ai.initialization_service import initialize_ai_configuration
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from src.models.model_call import ModelCall
+from src.models.routing_decision import RoutingDecision
 
 ROOT = "/api/v1/ai"
 
@@ -52,17 +58,17 @@ def catalog(admin, monkeypatch):
             AITemplate,
             AgentProfile,
         ):
-            ddl = str(CreateTable(model.__table__).compile(dialect=connection.dialect))
+            ddl = str(CreateTable(cast(Any, model.__table__)).compile(dialect=connection.dialect))
             connection.exec_driver_sql(
                 ddl.replace("CREATE TABLE ", "CREATE TEMP TABLE ", 1)
             )
         assert (
             connection.exec_driver_sql("SELECT current_schema()")
-            .scalar()
+            .scalar_one()
             .startswith("pg_temp_")
         )
         connection.execute(
-            User.__table__.insert().values(
+            insert(User).values(
                 id=admin.id, email="admin@example.org", password_hash="test"
             )
         )
@@ -183,3 +189,254 @@ def test_profiles_and_integrity(catalog, tmp_path, monkeypatch):
     assert report["profiles"][key] == "invalid"
     assert report["templates"]["TIC_EXAMPLE"] == "invalid"
     assert len(client.get(ROOT + "/audit").json()) == 10
+
+
+@pytest.fixture
+def diagnostics_catalog(catalog):
+    client, db = catalog
+
+    with db.begin():
+        connection = db.connection()
+
+        connection.exec_driver_sql(
+            """
+            CREATE TEMP TABLE routing_decisions (
+                id UUID PRIMARY KEY,
+                step_id UUID NOT NULL,
+                agent_profile_id UUID NOT NULL,
+                policy_id UUID NOT NULL,
+                attempt INTEGER NOT NULL,
+                destination TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                reason_code TEXT NOT NULL,
+                anonymized BOOLEAN NOT NULL,
+                decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                execution_id UUID NOT NULL,
+                node TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.exec_driver_sql(
+            """
+            CREATE TEMP TABLE model_calls (
+                id UUID PRIMARY KEY,
+                routing_decision_id UUID NOT NULL,
+                decision TEXT NOT NULL,
+                status TEXT NOT NULL,
+                latency_ms INTEGER,
+                input_tokens INTEGER,
+                output_tokens INTEGER,
+                parameters JSONB,
+                seed BIGINT,
+                hmac_key_id TEXT,
+                output_valid BOOLEAN,
+                error_code TEXT,
+                estimated_cost NUMERIC(14, 6),
+                currency TEXT,
+                tariff_version TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                temperature NUMERIC
+            )
+            """
+        )
+
+        decision_id = uuid4()
+
+        db.add(
+            RoutingDecision(
+                id=decision_id,
+                step_id=uuid4(),
+                execution_id=uuid4(),
+                agent_profile_id=uuid4(),
+                policy_id=uuid4(),
+                attempt=1,
+                destination="cloud",
+                decision="allow",
+                reason_code="authorized",
+                anonymized=True,
+                node="individual_evaluation",
+            )
+        )
+
+        db.flush()
+
+        db.add(
+            ModelCall(
+                id=uuid4(),
+                routing_decision_id=decision_id,
+                decision="allow",
+                status="succeeded",
+                latency_ms=1250,
+                input_tokens=1000,
+                output_tokens=500,
+                estimated_cost=Decimal("0.002865"),
+                currency="USD",
+                tariff_version="test-v1",
+                output_valid=True,
+                created_at=datetime.now(UTC),
+                parameters={
+                    "provider": "google",
+                    "model": "gemini-3.8-flash",
+                    "attempts": 1,
+                    "reasoning_tokens": 100,
+                    "cached_tokens": 200,
+                    "total_tokens": 1600,
+                    "private_metadata": "must-not-be-exposed",
+                },
+            )
+        )
+
+    yield client, db
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "/diagnostics/runtime",
+        "/diagnostics/usage",
+        "/diagnostics/models",
+        "/diagnostics/calls",
+    ],
+)
+def test_diagnostics_require_admin(
+    admin,
+    endpoint,
+):
+    admin.roles[0].code = "student"
+
+    with TestClient(app) as client:
+        response = client.get(
+            ROOT + endpoint
+        )
+
+    assert response.status_code == 403
+
+
+def test_runtime_diagnostics(catalog):
+    client, _ = catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/runtime"
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert "ai_enabled" in data
+
+    assert "gemini_registered" in data
+
+    assert "concurrency_limit" in data
+
+    assert "gemini_api_key" not in data
+
+    assert "api_key" not in data
+
+
+def test_usage_diagnostics(diagnostics_catalog):
+    client, _ = diagnostics_catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/usage",
+        params={"days": 7},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total_calls"] == 1
+
+    assert data["successful_calls"] == 1
+
+    assert data["input_tokens"] == 1000
+
+    assert data["output_tokens"] == 500
+
+    assert data["average_latency_ms"] == 1250
+
+    assert data["success_rate"] == 100
+
+    assert Decimal(
+        data["estimated_cost_usd"]
+    ) == Decimal("0.002865")
+
+
+def test_model_diagnostics(diagnostics_catalog):
+    client, _ = diagnostics_catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/models"
+    )
+
+    assert response.status_code == 200
+
+    models = response.json()
+
+    assert len(models) == 1
+
+    assert models[0]["provider"] == "google"
+
+    assert models[0]["model"] == "gemini-3.8-flash"
+
+    assert models[0]["total_calls"] == 1
+
+
+def test_call_history(diagnostics_catalog):
+    client, _ = diagnostics_catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/calls"
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 1
+
+    assert len(data["items"]) == 1
+
+    item = data["items"][0]
+
+    assert item["status"] == "succeeded"
+
+    assert item["reasoning_tokens"] == 100
+
+    assert item["cached_tokens"] == 200
+
+    assert item["total_tokens"] == 1600
+
+    assert "parameters" not in item
+
+    assert "must-not-be-exposed" not in response.text
+
+
+def test_call_history_filter(diagnostics_catalog):
+    client, _ = diagnostics_catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/calls",
+        params={
+            "status": "failed"
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json()["total"] == 0
+
+
+def test_invalid_diagnostic_period(catalog):
+    client, _ = catalog
+
+    response = client.get(
+        ROOT + "/diagnostics/usage",
+        params={
+            "days": 0
+        },
+    )
+
+    assert response.status_code == 422

@@ -21,15 +21,28 @@ from src.schemas.ai_resolution import AIResolvedExecution
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
+from datetime import UTC
+
+from src.ai.observability.usage import AIUsageTracker
+from src.config import get_settings
 
 
 class AIModelCallService:
     def __init__(
         self,
         sessions: sessionmaker[Session],
+        *,
+        usage_tracker: AIUsageTracker | None = None,
     ):
         self._sessions = sessions
 
+        self._usage_tracker = (
+            usage_tracker
+            if usage_tracker is not None
+            else AIUsageTracker(
+                settings=get_settings()
+            )
+        )
     @staticmethod
     def create(
         *,
@@ -133,6 +146,7 @@ class AIModelCallService:
 
     @staticmethod
     def _apply_response(
+        self,
         call: ModelCall,
         response: GenerationResponse,
     ) -> None:
@@ -158,6 +172,21 @@ class AIModelCallService:
                 response.usage.reasoning_tokens
             ),
         }
+
+    def _apply_response(
+        self,
+        call: ModelCall,
+        response: GenerationResponse,
+    ) -> None:
+        reference_date = (
+            call.created_at.astimezone(UTC).date()
+        )
+
+        self._usage_tracker.apply(
+            call=call,
+            response=response,
+            reference_date=reference_date,
+        )
 
     def complete(
         self,

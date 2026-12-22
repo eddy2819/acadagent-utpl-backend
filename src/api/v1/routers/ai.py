@@ -44,7 +44,24 @@ from src.services.ai.policy_service import AIPolicyService
 from src.services.ai.profile_service import AIProfileService
 from src.services.ai.template_service import AITemplateService
 from src.services.auth.service import user_has_role
+from typing import Literal
 
+from fastapi import Query
+
+from src.api.dependencies import (
+    AIConcurrency,
+    AIProviders,
+)
+from src.config import get_settings
+from src.schemas.ai_diagnostics import (
+    AIModelCallPage,
+    AIModelUsage,
+    AIRuntimeDiagnostics,
+    AIUsageSummary,
+)
+from src.services.ai.diagnostics_service import (
+    AIDiagnosticsService,
+)
 
 class AIAdminError(AppError):
     def __init__(self, status: int, code: str, detail: str):
@@ -322,3 +339,120 @@ def audit_history(
         AIAuditRead.model_validate(row)
         for row in db.scalars(query.offset(offset).limit(limit))
     ]
+
+def get_ai_diagnostics_service(
+    db: DatabaseSession,
+) -> AIDiagnosticsService:
+    return AIDiagnosticsService(
+        db=db,
+        settings=get_settings(),
+    )
+
+
+AIDiagnostics = Annotated[
+    AIDiagnosticsService,
+    Depends(get_ai_diagnostics_service),
+]
+
+
+DiagnosticDays = Annotated[
+    int,
+    Query(
+        ge=1,
+        le=365,
+        description="Número de días que se consultarán.",
+    ),
+]
+
+
+ModelCallStatus = Literal[
+    "running",
+    "succeeded",
+    "failed",
+    "blocked",
+    "incomplete",
+    "cancelled",
+]
+
+@router.get(
+    "/diagnostics/runtime",
+    response_model=AIRuntimeDiagnostics,
+    summary="Consultar estado operativo de IA",
+)
+def ai_runtime_diagnostics(
+    diagnostics: AIDiagnostics,
+    providers: AIProviders,
+    concurrency: AIConcurrency,
+) -> AIRuntimeDiagnostics:
+    return diagnostics.runtime(
+        providers=providers,
+        concurrency=concurrency,
+    )
+
+@router.get(
+    "/diagnostics/runtime",
+    response_model=AIRuntimeDiagnostics,
+    summary="Consultar estado operativo de IA",
+)
+def ai_runtime_diagnostics(
+    diagnostics: AIDiagnostics,
+    providers: AIProviders,
+    concurrency: AIConcurrency,
+) -> AIRuntimeDiagnostics:
+    return diagnostics.runtime(
+        providers=providers,
+        concurrency=concurrency,
+    )
+
+@router.get(
+    "/diagnostics/usage",
+    response_model=AIUsageSummary,
+    summary="Consultar consumo general de IA",
+)
+def ai_usage_diagnostics(
+    diagnostics: AIDiagnostics,
+    days: DiagnosticDays = 30,
+) -> AIUsageSummary:
+    return diagnostics.usage(
+        days=days
+    )
+
+@router.get(
+    "/diagnostics/models",
+    response_model=list[AIModelUsage],
+    summary="Consultar consumo por modelo",
+)
+def ai_model_diagnostics(
+    diagnostics: AIDiagnostics,
+    days: DiagnosticDays = 30,
+) -> list[AIModelUsage]:
+    return diagnostics.models(
+        days=days
+    )
+
+@router.get(
+    "/diagnostics/calls",
+    response_model=AIModelCallPage,
+    summary="Consultar historial de llamadas a modelos",
+)
+def ai_call_diagnostics(
+    diagnostics: AIDiagnostics,
+    days: DiagnosticDays = 30,
+    limit: Limit = DEFAULT_LIMIT,
+    offset: Offset = DEFAULT_OFFSET,
+    status: ModelCallStatus | None = None,
+    model: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=150,
+        ),
+    ] = None,
+) -> AIModelCallPage:
+    return diagnostics.calls(
+        days=days,
+        limit=limit,
+        offset=offset,
+        status=status,
+        model=model,
+    )
