@@ -175,10 +175,19 @@ class AITraceabilityError(AIError):
 # ----------------------------------------------------------
 
 
+class OllamaContextError(AIProviderInvalidRequestError):
+    code = "ollama_context_exceeded"
+
+
+class OllamaMemoryError(AIProviderError):
+    code = "ollama_insufficient_memory"
+
+
 class OllamaConnectionError(AIProviderConnectionError):
     """The local Ollama server cannot be reached."""
 
     code = "ollama_connection_error"
+    retryable = True
 
 
 class OllamaTimeoutError(AIProviderTimeoutError):

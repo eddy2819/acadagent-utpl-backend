@@ -16,6 +16,8 @@ from src.ai.providers.factory import (
 from src.ai.providers.gemini.provider import (
     GeminiProvider,
 )
+from src.ai.providers.ollama.embedding_provider import OllamaEmbeddingProvider
+from src.ai.providers.ollama.provider import OllamaProvider
 from src.api.v1.router import router
 from src.config import get_settings
 from src.core.constants import API_V1_PREFIX
@@ -27,7 +29,7 @@ from src.core.logging import configure_logging
 from src.integrations.gemini_client import (
     GeminiClient,
 )
-
+from src.integrations.ollama_client import OllamaClient
 
 settings = get_settings()
 
@@ -66,6 +68,25 @@ async def lifespan(
         gemini_provider
     )
 
+    ollama_concurrency = AIConcurrencyController(
+        max_concurrent_requests=settings.ollama_max_concurrent_requests,
+        queue_timeout_ms=settings.ai_queue_timeout_ms,
+    )
+    ollama_client = OllamaClient(settings)
+    provider_factory.register(
+        OllamaProvider(
+            client=ollama_client,
+            settings=settings,
+            concurrency=ollama_concurrency,
+        )
+    )
+    application.state.embedding_provider = OllamaEmbeddingProvider(
+        client=ollama_client,
+        settings=settings,
+        concurrency=ollama_concurrency,
+    )
+    application.state.ollama_client = ollama_client
+    application.state.ollama_concurrency = ollama_concurrency
     application.state.ai_runtime = ai_runtime
 
     application.state.ai_concurrency = concurrency

@@ -429,6 +429,7 @@ class AISettings(BaseSettings):
     # ------------------------------------------------------
 
     @model_validator(mode="after")
+
     def validate_ai_configuration(self):
         if self.ai_enabled and not (
             self.ai_cloud_enabled
@@ -502,6 +503,63 @@ class AISettings(BaseSettings):
 
         return self
 
+    def validate_ollama_configuration(
+        self,
+    ) -> "AISettings":
+        if (
+            self.ollama_max_keepalive_connections
+            > self.ollama_max_connections
+        ):
+            raise ValueError(
+                "OLLAMA_MAX_KEEPALIVE_CONNECTIONS "
+                "no puede superar OLLAMA_MAX_CONNECTIONS."
+            )
+
+        if (
+            self.ollama_max_concurrent_requests
+            > self.ollama_max_connections
+        ):
+            raise ValueError(
+                "OLLAMA_MAX_CONCURRENT_REQUESTS "
+                "no puede superar OLLAMA_MAX_CONNECTIONS."
+            )
+
+        if (
+            self.ollama_max_input_tokens
+            >= self.ollama_num_ctx
+        ):
+            raise ValueError(
+                "OLLAMA_MAX_INPUT_TOKENS debe ser menor "
+                "que OLLAMA_NUM_CTX."
+            )
+
+        if (
+            self.ollama_health_timeout_ms
+            > self.ollama_read_timeout_ms
+        ):
+            raise ValueError(
+                "OLLAMA_HEALTH_TIMEOUT_MS no puede superar "
+                "OLLAMA_READ_TIMEOUT_MS."
+            )
+
+        if (
+            self.rag_enabled
+            and not self.ollama_require_embedding_model
+        ):
+            raise ValueError(
+                "RAG requiere el modelo de embeddings."
+            )
+
+        if (
+            self.rag_enabled
+            and not self.ollama_verify_models
+        ):
+            raise ValueError(
+                "RAG requiere la verificación de modelos."
+            )
+
+        return self
+
     @property
     def has_gemini_credentials(self) -> bool:
         if self.gemini_api_key is None:
@@ -560,4 +618,3 @@ class AISettings(BaseSettings):
         return tuple(
             dict.fromkeys(models)
         )
-

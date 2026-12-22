@@ -13,6 +13,15 @@ from pydantic import (
     model_validator,
     NonNegativeInt
 )
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    NonNegativeInt,
+    PositiveInt,
+    model_validator,
+)
 
 from src.enums import AIProvider, AIRoutingDecision
 from src.schemas.ai_resolution import AIResolvedExecution
@@ -93,6 +102,19 @@ class GenerationUsage(GenerationContract):
     reasoning_tokens: NonNegativeInt | None = None
     cached_tokens: NonNegativeInt | None = None
 
+class GenerationPerformance(GenerationContract):
+    total_duration_ms: NonNegativeInt | None = None
+
+    load_duration_ms: NonNegativeInt | None = None
+
+    prompt_eval_duration_ms: NonNegativeInt | None = None
+
+    generation_duration_ms: NonNegativeInt | None = None
+
+    tokens_per_second: float | None = Field(
+        default=None,
+        ge=0,
+    )
 
 class GenerationResponse(GenerationContract):
     provider: AIProvider
@@ -104,6 +126,7 @@ class GenerationResponse(GenerationContract):
     text: str | None = Field(default=None, repr=False)
     content: dict[str, JsonValue] | None = Field(default=None, repr=False)
     usage: GenerationUsage = Field(default_factory=GenerationUsage)
+    performance: GenerationPerformance | None = None
     latency_ms: NonNegativeInt
     attempts: PositiveInt = 1
 

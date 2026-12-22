@@ -74,7 +74,9 @@ def test_sdk_lifecycle(monkeypatch):
         client = gemini_client.GeminiClient(settings())
         sdk = client._get_client()
         assert client._get_client() is sdk
-        create = AsyncMock(return_value=object())
+        from google.genai.interactions import Interaction
+
+        create = AsyncMock(return_value=Mock(spec=Interaction))
         monkeypatch.setattr(sdk.aio.interactions, "create", create)
         try:
             assert await client.create_interaction(request()) is create.return_value

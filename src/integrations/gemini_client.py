@@ -1,7 +1,6 @@
 """Application-scoped Gemini Developer API transport."""
 
 import asyncio
-
 from typing import TYPE_CHECKING, Any
 
 from src.ai.configuration.registry import (
@@ -24,7 +23,6 @@ from src.ai.providers.gemini.request_adapter import (
 )
 from src.enums import AICapability, AIProvider
 from src.schemas.ai_generation import GenerationRequest
-
 
 if TYPE_CHECKING:
     from google import genai
@@ -141,6 +139,8 @@ class GeminiClient:
         *,
         response_format: dict[str, Any] | None = None,
     ) -> "Interaction":
+        from google.genai.interactions import Interaction
+
         self._validate_request(request)
 
         payload = self._request_adapter.build(

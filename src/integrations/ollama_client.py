@@ -1,7 +1,6 @@
 """Asynchronous HTTP client for the local Ollama server."""
 
 import asyncio
-
 from collections.abc import Mapping
 from typing import Any, Self
 
@@ -10,15 +9,15 @@ import httpx
 from src.ai.configuration.settings import AISettings
 from src.ai.exceptions import (
     AIClientClosedError,
-    AIProviderAuthenticationError,
     AIProviderDisabledError,
     OllamaConnectionError,
     OllamaInvalidRequestError,
     OllamaInvalidResponseError,
-    OllamaModelNotInstalledError,
-    OllamaQueueFullError,
     OllamaTimeoutError,
-    OllamaUnavailableError,
+)
+from src.ai.providers.ollama.errors import raise_for_ollama_status
+from src.schemas.ai_ollama_generation import (
+    OllamaChatRequest,
 )
 
 
@@ -55,13 +54,13 @@ class OllamaClient:
     def _ensure_enabled(self) -> None:
         if self._closed:
             raise AIClientClosedError(
-                "El cliente Ollama está cerrado."
+                "El cliente Ollama estÃ¡ cerrado."
             )
 
         if not self._settings.ollama_enabled:
             raise AIProviderDisabledError(
                 "El procesamiento local con Ollama "
-                "está deshabilitado."
+                "estÃ¡ deshabilitado."
             )
 
     def _build_timeout(
@@ -134,60 +133,6 @@ class OllamaClient:
 
             return self._client
 
-    @staticmethod
-    def _raise_for_status(
-        response: httpx.Response,
-        *,
-        model_request: bool = False,
-    ) -> None:
-        status = response.status_code
-
-        if 200 <= status < 300:
-            return
-
-        if status in {401, 403}:
-            raise AIProviderAuthenticationError(
-                "Ollama rechazó la autorización.",
-                status_code=status,
-            )
-
-        if status == 404 and model_request:
-            raise OllamaModelNotInstalledError(
-                "El modelo solicitado no está disponible.",
-                status_code=status,
-            )
-
-        if status == 404:
-            raise OllamaInvalidRequestError(
-                "La operación solicitada no está disponible "
-                "en el servidor Ollama.",
-                status_code=status,
-            )
-
-        if status == 429:
-            raise OllamaQueueFullError(
-                "Ollama ha alcanzado su límite "
-                "de solicitudes.",
-                status_code=status,
-            )
-
-        if status in {408, 504}:
-            raise OllamaTimeoutError(
-                "Ollama superó el tiempo de espera.",
-                status_code=status,
-            )
-
-        if status >= 500:
-            raise OllamaUnavailableError(
-                "El servidor Ollama no está disponible.",
-                status_code=status,
-            )
-
-        raise OllamaInvalidRequestError(
-            "El servidor Ollama rechazó la solicitud.",
-            status_code=status,
-        )
-
     async def _request_json(
         self,
         method: str,
@@ -227,23 +172,23 @@ class OllamaClient:
             httpx.TimeoutException,
         ):
             raise OllamaTimeoutError(
-                "La solicitud a Ollama excedió "
+                "La solicitud a Ollama excediÃ³ "
                 "el tiempo permitido."
             ) from None
 
         except httpx.ConnectError:
             raise OllamaConnectionError(
-                "No se pudo establecer conexión "
+                "No se pudo establecer conexiÃ³n "
                 "con el servidor Ollama."
             ) from None
 
         except httpx.RequestError:
-            raise OllamaConnectionError(
-                "Ocurrió un error de comunicación "
+            raise OllamaInvalidResponseError(
+                "OcurriÃ³ un error de comunicaciÃ³n "
                 "con el servidor Ollama."
             ) from None
 
-        self._raise_for_status(
+        raise_for_ollama_status(
             response,
             model_request=model_request,
         )
@@ -253,17 +198,17 @@ class OllamaClient:
 
         except (ValueError, RecursionError):
             raise OllamaInvalidResponseError(
-                "Ollama devolvió una respuesta JSON inválida."
+                "Ollama devolviÃ³ una respuesta JSON invÃ¡lida."
             ) from None
 
         if not isinstance(result, dict):
             raise OllamaInvalidResponseError(
-                "Ollama devolvió una estructura inesperada."
+                "Ollama devolviÃ³ una estructura inesperada."
             )
 
         if result.get("error"):
             raise OllamaInvalidResponseError(
-                "Ollama informó un error durante "
+                "Ollama informÃ³ un error durante "
                 "el procesamiento."
             )
 
@@ -317,6 +262,81 @@ class OllamaClient:
             timeout_ms=(
                 self._settings.ollama_health_timeout_ms
             ),
+        )
+
+    async def embed(
+        self, texts: tuple[str, ...], *, timeout_ms: int
+    ) -> dict[str, Any]:
+        """Preserve input order and reject truncation of academic fragments."""
+        self._ensure_enabled()
+        if not 1 <= len(texts) <= self._settings.ai_embedding_batch_size or any(
+            not text.strip() for text in texts
+        ):
+            raise OllamaInvalidRequestError("Lote de embeddings inválido.")
+        return await self._request_json(
+            "POST",
+            "/api/embed",
+            payload={
+                "model": self._settings.ollama_embedding_model,
+                "input": list(texts),
+                "truncate": False,
+                "keep_alive": self._settings.ollama_keep_alive,
+            },
+            timeout_ms=min(timeout_ms, self._settings.ai_embedding_timeout_ms,
+                           self._settings.ollama_read_timeout_ms),
+            model_request=True,
+        )
+
+    async def chat(
+        self,
+        request: OllamaChatRequest,
+        *,
+        timeout_ms: int | None = None,
+    ) -> dict[str, Any]:
+        self._ensure_enabled()
+
+        if request.model != self._settings.ollama_chat_model:
+            raise OllamaInvalidRequestError(
+                "El modelo solicitado no estÃ¡ autorizado "
+                "para generaciÃ³n documental."
+            )
+
+        if request.stream:
+            raise OllamaInvalidRequestError(
+                "La generaciÃ³n documental requiere "
+                "una respuesta completa."
+            )
+
+        effective_timeout = min(
+            (
+                timeout_ms
+                if timeout_ms is not None
+                else self._settings.ai_document_timeout_ms
+            ),
+            self._settings.ollama_read_timeout_ms,
+        )
+
+        if effective_timeout <= 0:
+            raise OllamaInvalidRequestError(
+                "El tiempo de espera debe ser positivo."
+            )
+
+        payload = request.model_dump(
+            mode="json"
+        )
+
+        if request.format is None:
+            payload.pop(
+                "format",
+                None,
+            )
+
+        return await self._request_json(
+            "POST",
+            "/api/chat",
+            payload=payload,
+            timeout_ms=effective_timeout,
+            model_request=True,
         )
 
     async def aclose(self) -> None:

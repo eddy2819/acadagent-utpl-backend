@@ -1,5 +1,6 @@
 """Validation and traceability of academic AI outputs."""
 
+import json
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -11,15 +12,19 @@ from src.ai.exceptions import (
     AIOutputValidationError,
     AIPolicyViolationError,
 )
+from src.ai.prompts.documents.catalog import DOCUMENT_TEMPLATES
+from src.enums import AINode
 from src.models.output_validation import OutputValidation
 from src.schemas.ai_execution import AIPreparedGeneration
 from src.schemas.ai_generation import GenerationResponse
+from src.schemas.syllabus_extraction import PageFragment
 from src.services.ai.policy_service import (
     reject_restricted_fields,
 )
 from src.services.ai.template_service import (
     AITemplateService,
 )
+from src.services.documents.syllabus_extraction import verified_facts
 
 
 class AIOutputValidationService:
@@ -46,6 +51,15 @@ class AIOutputValidationService:
         )
 
         self._validate_privacy(response)
+
+        node = prepared.resolved.node
+        spec = DOCUMENT_TEMPLATES.get(node)
+        if spec and prepared.resolved.template.code == spec.code:
+            payload = json.loads(prepared.request.input_text)
+            if len(payload) != 1 or not set(payload).issubset(spec.fields):
+                raise AIOutputValidationError("Entrada documental incompatible.")
+            fragment = PageFragment.model_validate(next(iter(payload.values())))
+            verified_facts(fragment, response.content, general=node == AINode.EXTRACT_DOCUMENT)
 
     @staticmethod
     def _validate_provider(

@@ -4,6 +4,7 @@ from datetime import date
 
 from src.ai.configuration.settings import AISettings
 from src.ai.observability.pricing import AIPricingCatalog
+from src.enums import AIProvider
 from src.models.model_call import ModelCall
 from src.schemas.ai_generation import GenerationResponse
 
@@ -80,6 +81,13 @@ class AIUsageTracker:
                 ),
             }
         )
+
+        if response.provider == AIProvider.OLLAMA:
+            if response.performance is not None:
+                parameters["performance"] = response.performance.model_dump(exclude_none=True)
+            parameters["cost_status"] = "local" if self._settings.ai_track_costs else "disabled"
+            call.parameters = parameters
+            return
 
         if not self._settings.ai_track_costs:
             parameters["cost_status"] = "disabled"

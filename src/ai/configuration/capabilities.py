@@ -1,8 +1,8 @@
 """Supported providers, models and capabilities."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping
 
 from src.enums import (
     AICapability,
@@ -21,6 +21,7 @@ class ModelDefinition:
     model_type: AIModelType
 
     capabilities: frozenset[AICapability]
+    dimension: int | None = None
 
     def supports(
         self,
@@ -110,5 +111,6 @@ MODEL_DEFINITIONS: tuple[ModelDefinition, ...] = (
         name="qwen3-embedding:0.6b",
         model_type=AIModelType.EMBEDDING,
         capabilities=EMBEDDING_CAPABILITIES,
+        dimension=1024,
     ),
 )

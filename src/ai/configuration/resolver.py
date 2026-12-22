@@ -19,6 +19,7 @@ from src.enums import (
     AIExecutionMode,
     AINode,
     AIProcessType,
+    AIProvider,
 )
 from src.schemas.ai_generation import GenerationRequest
 from src.schemas.ai_privacy import AISanitizedPayload
@@ -141,6 +142,14 @@ class AIConfigurationResolver:
         if configuration.code != expected_code:
             raise AIConfigurationError(
                 "El perfil tiene una configuración incompatible."
+            )
+
+        if configuration.provider == AIProvider.OLLAMA and (
+            expected_code != AIConfigurationCode.DOCUMENT_EXTRACTION
+            or configuration.mode != AIExecutionMode.LOCAL
+        ):
+            raise AIConfigurationError(
+                "El perfil de Ollama debe corresponder a extracción documental local."
             )
 
         if configuration.generation is None:

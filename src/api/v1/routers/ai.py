@@ -1,10 +1,10 @@
 """System administrator access to the AI catalog."""
 
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -14,8 +14,15 @@ from src.ai.exceptions import (
     AIError,
     AIPolicyViolationError,
 )
-from src.api.dependencies import CurrentUser, DatabaseSession
+from src.ai.prompts.documents.catalog import DOCUMENT_TEMPLATES
+from src.api.dependencies import (
+    AIConcurrency,
+    AIProviders,
+    CurrentUser,
+    DatabaseSession,
+)
 from src.api.pagination import DEFAULT_LIMIT, DEFAULT_OFFSET, Limit, Offset
+from src.config import get_settings
 from src.core.exceptions import AppError
 from src.db.transactions import write_transaction
 from src.enums import AIAgent, AIConfigurationCode, AINode, AIProcessType, UserRole
@@ -32,6 +39,12 @@ from src.schemas.ai_admin import (
     ConfigurationVersion,
 )
 from src.schemas.ai_configuration import AIConfigurationRead, AIConfigurationRecord
+from src.schemas.ai_diagnostics import (
+    AIModelCallPage,
+    AIModelUsage,
+    AIRuntimeDiagnostics,
+    AIUsageSummary,
+)
 from src.schemas.ai_policy import AIPolicyRead
 from src.schemas.ai_privacy import AIPolicyCreate
 from src.schemas.ai_profile import AIAgentProfileCreate
@@ -40,28 +53,14 @@ from src.schemas.ai_provider import AIProviderListRead
 from src.schemas.ai_template import AITemplateRead
 from src.services.ai.configuration_service import AIConfigurationService
 from src.services.ai.consistency import inspect_configuration
+from src.services.ai.diagnostics_service import (
+    AIDiagnosticsService,
+)
 from src.services.ai.policy_service import AIPolicyService
 from src.services.ai.profile_service import AIProfileService
 from src.services.ai.template_service import AITemplateService
 from src.services.auth.service import user_has_role
-from typing import Literal
 
-from fastapi import Query
-
-from src.api.dependencies import (
-    AIConcurrency,
-    AIProviders,
-)
-from src.config import get_settings
-from src.schemas.ai_diagnostics import (
-    AIModelCallPage,
-    AIModelUsage,
-    AIRuntimeDiagnostics,
-    AIUsageSummary,
-)
-from src.services.ai.diagnostics_service import (
-    AIDiagnosticsService,
-)
 
 class AIAdminError(AppError):
     def __init__(self, status: int, code: str, detail: str):
@@ -82,23 +81,23 @@ def require_admin(user: CurrentUser) -> Iterator[User]:
         raise AIAdminError(404, exc.code, "Recurso de IA no encontrado.") from exc
     except AIPolicyViolationError as exc:
         raise AIAdminError(
-            409, exc.code, "Política de IA ausente, vencida o incompatible."
+            409, exc.code, "PolÃ­tica de IA ausente, vencida o incompatible."
         ) from exc
     except AIError as exc:
         raise AIAdminError(
             422,
             exc.code,
-            "Revisa el modelo, la versión y las referencias seleccionadas.",
+            "Revisa el modelo, la versiÃ³n y las referencias seleccionadas.",
         ) from exc
     except (ValueError, OSError) as exc:
         raise AIAdminError(
-            422, "ai_invalid_input", "Configuración o plantilla inválida."
+            422, "ai_invalid_input", "ConfiguraciÃ³n o plantilla invÃ¡lida."
         ) from exc
     except IntegrityError as exc:
         if getattr(exc.orig, "sqlstate", None) not in {"23503", "23505", "23514"}:
             raise
         raise AIAdminError(
-            409, "ai_conflict", "Conflicto de versión o referencia de IA."
+            409, "ai_conflict", "Conflicto de versiÃ³n o referencia de IA."
         ) from exc
 
 
@@ -237,6 +236,14 @@ def approve_policy(
         return AIPolicyRead.model_validate(AIPolicyService(db).approve(user.id, data))
 
 
+@router.get("/document-templates")
+def document_templates(
+    git_commit: Annotated[str, Query(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")],
+) -> list[AITemplateCreate]:
+    """Devuelve los borradores para registrar con POST /templates."""
+    return [spec.draft(git_commit) for spec in DOCUMENT_TEMPLATES.values()]
+
+
 @router.get("/templates")
 def templates(
     db: DatabaseSession,
@@ -360,7 +367,7 @@ DiagnosticDays = Annotated[
     Query(
         ge=1,
         le=365,
-        description="Número de días que se consultarán.",
+        description="NÃºmero de dÃ­as que se consultarÃ¡n.",
     ),
 ]
 
@@ -373,21 +380,6 @@ ModelCallStatus = Literal[
     "incomplete",
     "cancelled",
 ]
-
-@router.get(
-    "/diagnostics/runtime",
-    response_model=AIRuntimeDiagnostics,
-    summary="Consultar estado operativo de IA",
-)
-def ai_runtime_diagnostics(
-    diagnostics: AIDiagnostics,
-    providers: AIProviders,
-    concurrency: AIConcurrency,
-) -> AIRuntimeDiagnostics:
-    return diagnostics.runtime(
-        providers=providers,
-        concurrency=concurrency,
-    )
 
 @router.get(
     "/diagnostics/runtime",

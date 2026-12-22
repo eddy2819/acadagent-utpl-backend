@@ -1,34 +1,17 @@
+from functools import lru_cache
 from typing import Annotated
 
 import jwt
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
-
-from src.core.exceptions import (
-    AuthenticationRequiredError,
-    CatalogPermissionError,
-)
-from src.db.session import get_session
-from src.enums import UserRole
-from src.models.user import User
-from src.services.auth.security import read_access_token
-from src.services.auth.service import user_has_role
-from fastapi import Request
-
-from src.ai.execution.concurrency import (
-    AIConcurrencyController,
-)
-from src.ai.providers.factory import (
-    GenerativeProviderFactory,
-)
-from functools import lru_cache
-
 from sqlalchemy.orm import (
     Session,
     sessionmaker,
 )
 
+from src.ai.execution.concurrency import (
+    AIConcurrencyController,
+)
 from src.ai.privacy.approval import (
     ApprovedContentRegistry,
     ContentApproval,
@@ -36,7 +19,18 @@ from src.ai.privacy.approval import (
 from src.ai.privacy.sanitizer import (
     AcademicPrivacyFilter,
 )
-from src.db.session import get_engine
+from src.ai.providers.factory import (
+    GenerativeProviderFactory,
+)
+from src.config import get_settings
+from src.core.exceptions import (
+    AuthenticationRequiredError,
+    CatalogPermissionError,
+)
+from src.db.session import get_engine, get_session
+from src.enums import UserRole
+from src.models.user import User
+from src.services.ai.embedding_service import AIEmbeddingService
 from src.services.ai.execution_service import (
     AIExecutionService,
 )
@@ -49,7 +43,9 @@ from src.services.ai.model_call_service import (
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
-
+from src.services.auth.security import read_access_token
+from src.services.auth.service import user_has_role
+from src.services.documents.academic_extraction import AcademicExtractionService
 
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
@@ -140,6 +136,17 @@ def get_ai_session_factory() -> sessionmaker[Session]:
     )
 
 
+def get_ai_embedding_service(request: Request) -> AIEmbeddingService:
+    return AIEmbeddingService(
+        sessions=get_ai_session_factory(),
+        provider=request.app.state.embedding_provider,
+        settings=get_settings(),
+    )
+
+
+AIEmbeddings = Annotated[AIEmbeddingService, Depends(get_ai_embedding_service)]
+
+
 def get_ai_content_approval() -> ContentApproval:
     return ApprovedContentRegistry()
 
@@ -220,4 +227,15 @@ def get_ai_generation_service(
 AIGeneration = Annotated[
     AIGenerationService,
     Depends(get_ai_generation_service),
+]
+
+
+def get_academic_extraction_service(generation: AIGeneration) -> AcademicExtractionService:
+    return AcademicExtractionService(
+        sessions=get_ai_session_factory(), generation=generation, settings=get_settings()
+    )
+
+
+AcademicExtractionDependency = Annotated[
+    AcademicExtractionService, Depends(get_academic_extraction_service)
 ]

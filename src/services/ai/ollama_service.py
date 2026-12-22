@@ -2,15 +2,20 @@
 
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 from src.ai.configuration.settings import AISettings
 from src.ai.exceptions import (
+    AIProviderDisabledError,
     AIProviderError,
+    AIProviderModelError,
+    AIUnsupportedCapabilityError,
     OllamaInvalidResponseError,
+    OllamaModelNotInstalledError,
     OllamaTimeoutError,
+    OllamaUnavailableError,
 )
 from src.integrations.ollama_client import OllamaClient
 from src.schemas.ai_ollama import (
@@ -23,14 +28,6 @@ from src.schemas.ai_ollama import (
     OllamaVerificationReport,
     OllamaVersionResponse,
 )
-from typing import Literal
-from src.ai.exceptions import (
-    AIProviderDisabledError,
-    AIProviderModelError,
-    OllamaModelNotInstalledError,
-    OllamaUnavailableError,
-)
-
 
 OllamaModelRole = Literal[
     "document_extraction",
@@ -470,6 +467,21 @@ class OllamaService:
             models=verifications,
             checked_at=datetime.now(UTC),
         )
+    async def ensure_embedding_model(self) -> None:
+        info = await self.get_model_information(self._settings.ollama_embedding_model)
+        if "embedding" not in (info.capabilities or []):
+            raise AIUnsupportedCapabilityError(
+                "El modelo local no declara capacidad de embeddings."
+            )
+
+    async def ensure_chat_model(self) -> None:
+        """Verify only the model needed for document extraction."""
+        info = await self.get_model_information(self._settings.ollama_chat_model)
+        if "completion" not in (info.capabilities or []):
+            raise AIUnsupportedCapabilityError(
+                "El modelo local no declara capacidad de generación de texto."
+            )
+
     async def ensure_ready(
         self,
     ) -> OllamaVerificationReport:

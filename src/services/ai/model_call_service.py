@@ -1,5 +1,6 @@
 """Persistence and lifecycle of academic model calls."""
 
+from datetime import UTC
 from decimal import Decimal
 from uuid import UUID
 
@@ -10,6 +11,8 @@ from sqlalchemy.orm import (
 )
 
 from src.ai.exceptions import AITraceabilityError
+from src.ai.observability.usage import AIUsageTracker
+from src.config import get_settings
 from src.models.model_call import ModelCall
 from src.models.routing_decision import RoutingDecision
 from src.schemas.ai_execution import AIPreparedGeneration
@@ -21,10 +24,6 @@ from src.schemas.ai_resolution import AIResolvedExecution
 from src.services.ai.output_validation_service import (
     AIOutputValidationService,
 )
-from datetime import UTC
-
-from src.ai.observability.usage import AIUsageTracker
-from src.config import get_settings
 
 
 class AIModelCallService:
@@ -58,6 +57,11 @@ class AIModelCallService:
 
         parameters = {
             "provider": request.provider.value,
+            "configuration_code": resolved.configuration.code.value,
+            "configuration_version": resolved.configuration.version,
+            "destination": resolved.authorization.destination.value,
+            "agent": resolved.agent.value,
+            "node": resolved.node.value,
             "model": request.model,
             "configuration_id": str(
                 request.configuration_id
