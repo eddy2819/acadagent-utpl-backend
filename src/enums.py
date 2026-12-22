@@ -182,6 +182,8 @@ class AIModelType(StrEnum):
 
 class AIConfigurationCode(StrEnum):
     ORCHESTRATOR = "ORCHESTRATOR"
+    ORCHESTRATOR_REVIEW = "ORCHESTRATOR_REVIEW"
+    ORCHESTRATOR_FINAL_REVIEW = "ORCHESTRATOR_FINAL_REVIEW"
 
     HOMOLOGATION = "HOMOLOGATION"
 
@@ -250,6 +252,19 @@ class AINode(StrEnum):
     SELECT_TOOLS = "select_tools"
 
     VALIDATE_INPUTS = "validate_inputs"
+    PLAN_EXECUTION = "plan_execution"
+    SUPERVISE_EXECUTION = "supervise_execution"
+
+    # Academic supervision
+    REVIEW_AGENT_OUTPUT = "review_agent_output"
+    VERIFY_EVIDENCE = "verify_evidence"
+    CHECK_CONSISTENCY = "check_consistency"
+    CHECK_COMPLETENESS = "check_completeness"
+    DETECT_UNSUPPORTED_CLAIMS = "detect_unsupported_claims"
+    REQUEST_CORRECTION = "request_correction"
+    REVIEW_CORRECTION = "review_correction"
+    REVIEW_FINAL_REPORT = "review_final_report"
+    ESCALATE_TO_HUMAN = "escalate_to_human"
 
     # Academic context
 
@@ -307,6 +322,33 @@ class AINode(StrEnum):
 # ==========================================================
 # AI governance
 # ==========================================================
+
+
+class AIReviewStatus(StrEnum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    UNDER_REVIEW = "under_review"
+    CORRECTION_REQUIRED = "correction_required"
+    VALIDATED = "validated"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+    HUMAN_REVIEW_REQUIRED = "human_review_required"
+    FAILED = "failed"
+    COMPLETED = "completed"
+
+
+class AIReviewDecision(StrEnum):
+    VALIDATE = "validate"
+    REQUEST_CORRECTION = "request_correction"
+    REQUEST_EVIDENCE = "request_evidence"
+    ESCALATE_TO_HUMAN = "escalate_to_human"
+
+
+class AIReviewSeverity(StrEnum):
+    INFO = "info"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
 
 
 class AIProcessType(StrEnum):

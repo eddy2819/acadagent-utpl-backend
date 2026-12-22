@@ -1,6 +1,6 @@
 """Validated runtime configuration for AI operations."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -16,6 +16,7 @@ from src.enums import (
     AIModelType,
     AIProvider,
 )
+from src.schemas.ai_supervision import AISupervisionConfiguration
 
 
 class GenerationParameters(BaseModel):
@@ -198,7 +199,9 @@ class AIGovernanceConfiguration(BaseModel):
 
     require_evidence: bool
 
-    require_human_review: bool
+    require_human_review: Literal[True]
+
+    supervision: AISupervisionConfiguration
 
     track_usage: bool
 

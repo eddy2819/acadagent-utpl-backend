@@ -9,13 +9,35 @@ from src.enums import (
     AINode,
 )
 
-
-ORCHESTRATOR_NODES = frozenset(
+# Control nodes run in Python and must never acquire a generative profile.
+SUPERVISION_CONTROL_NODES = frozenset(
     {
-        AINode.CLASSIFY_REQUEST,
-        AINode.SELECT_TOOLS,
+        AINode.VALIDATE_INPUTS,
+        AINode.SUPERVISE_EXECUTION,
+        AINode.VALIDATE_OUTPUT,
+        AINode.VERIFY_CITATIONS,
+        AINode.CHECK_COMPLETENESS,
+        AINode.REQUEST_CORRECTION,
+        AINode.ESCALATE_TO_HUMAN,
+        AINode.HUMAN_REVIEW,
     }
 )
+
+ORCHESTRATOR_ROLES = MappingProxyType(
+    {
+        AINode.CLASSIFY_REQUEST: AIConfigurationCode.ORCHESTRATOR,
+        AINode.SELECT_TOOLS: AIConfigurationCode.ORCHESTRATOR,
+        AINode.PLAN_EXECUTION: AIConfigurationCode.ORCHESTRATOR,
+        AINode.REVIEW_AGENT_OUTPUT: AIConfigurationCode.ORCHESTRATOR_REVIEW,
+        AINode.VERIFY_EVIDENCE: AIConfigurationCode.ORCHESTRATOR_REVIEW,
+        AINode.CHECK_CONSISTENCY: AIConfigurationCode.ORCHESTRATOR_REVIEW,
+        AINode.DETECT_UNSUPPORTED_CLAIMS: AIConfigurationCode.ORCHESTRATOR_REVIEW,
+        AINode.REVIEW_CORRECTION: AIConfigurationCode.ORCHESTRATOR_REVIEW,
+        AINode.REVIEW_FINAL_REPORT: AIConfigurationCode.ORCHESTRATOR_FINAL_REVIEW,
+    }
+)
+
+ORCHESTRATOR_NODES = frozenset(ORCHESTRATOR_ROLES)
 
 
 HOMOLOGATION_NODES = frozenset(
@@ -63,10 +85,6 @@ AGENT_NODES = MappingProxyType(
 
 AGENT_CONFIGURATION_CODES = MappingProxyType(
     {
-        AIAgent.ORCHESTRATOR: (
-            AIConfigurationCode.ORCHESTRATOR
-        ),
-
         AIAgent.COURSE_EQUIVALENCY: (
             AIConfigurationCode.HOMOLOGATION
         ),
@@ -98,5 +116,8 @@ def expected_configuration_code(
             f"El nodo {node.value} no pertenece "
             f"al agente {agent.value}."
         )
+
+    if agent == AIAgent.ORCHESTRATOR:
+        return ORCHESTRATOR_ROLES[node]
 
     return AGENT_CONFIGURATION_CODES[agent]

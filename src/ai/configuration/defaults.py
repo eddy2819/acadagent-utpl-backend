@@ -1,32 +1,27 @@
 """Default AI configurations for AcadAgent UTPL."""
 
+from collections.abc import Mapping
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Mapping
 
 from src.ai.configuration.registry import (
     AIProviderRegistry,
     get_ai_provider_registry,
 )
 from src.ai.configuration.settings import AISettings
-
 from src.ai.configuration.validators import (
-    AIConfigurationValidator,
     REQUIRED_ROLE_CAPABILITIES,
+    AIConfigurationValidator,
 )
-
 from src.ai.exceptions import (
     AIConfigurationNotFoundError,
 )
-
 from src.config import get_settings
-
 from src.enums import (
     AIConfigurationCode,
     AIModelType,
     AIProvider,
 )
-
 from src.schemas.ai_configuration import (
     AIConfigurationRecord,
 )
@@ -117,6 +112,24 @@ class AIDefaultConfigurationFactory:
                 self.settings
                 .ai_orchestrator_max_output_tokens
             ),
+        )
+
+    def orchestrator_review(self) -> AIRuntimeConfiguration:
+        return self._generative(
+            code=AIConfigurationCode.ORCHESTRATOR_REVIEW,
+            provider=AIProvider(self.settings.ai_orchestrator_review_provider),
+            model=self.settings.ai_orchestrator_review_model,
+            timeout_ms=self.settings.ai_orchestrator_review_timeout_ms,
+            max_output_tokens=self.settings.ai_orchestrator_review_max_output_tokens,
+        )
+
+    def orchestrator_final_review(self) -> AIRuntimeConfiguration:
+        return self._generative(
+            code=AIConfigurationCode.ORCHESTRATOR_FINAL_REVIEW,
+            provider=AIProvider(self.settings.ai_orchestrator_final_review_provider),
+            model=self.settings.ai_orchestrator_final_review_model,
+            timeout_ms=self.settings.ai_orchestrator_final_review_timeout_ms,
+            max_output_tokens=self.settings.ai_orchestrator_final_review_max_output_tokens,
         )
 
     def homologation(self) -> AIRuntimeConfiguration:
@@ -243,6 +256,7 @@ class AIDefaultConfigurationFactory:
 
     def governance(self) -> AIGovernanceConfiguration:
         return AIGovernanceConfiguration(
+            supervision=self.settings.supervision(),
             anonymize_inputs=(
                 self.settings.ai_anonymize_inputs
             ),
@@ -268,6 +282,8 @@ class AIDefaultConfigurationFactory:
     ]:
         configurations = (
             self.orchestrator(),
+            self.orchestrator_review(),
+            self.orchestrator_final_review(),
             self.homologation(),
             self.tic_validation(),
             self.document_extraction(),

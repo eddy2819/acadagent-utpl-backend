@@ -14,6 +14,7 @@ from sqlalchemy.schema import CreateTable
 
 from src.api.dependencies import get_current_user
 from src.db.session import get_engine, get_session
+from src.enums import AIConfigurationCode
 from src.main import app
 from src.models import AuditEvent, User
 from src.models.agent_profile import AgentProfile
@@ -89,11 +90,13 @@ def catalog(admin, monkeypatch):
 
 def test_seed_and_versions(catalog):
     client, db = catalog
+    codes = {code.value for code in AIConfigurationCode}
     with db.begin():
-        assert list(initialize_ai_configuration(db).values()) == ["created"] * 5
-        assert list(initialize_ai_configuration(db).values()) == ["preserved"] * 5
+        assert initialize_ai_configuration(db) == dict.fromkeys(codes, "created")
+        assert initialize_ai_configuration(db) == dict.fromkeys(codes, "preserved")
     rows = client.get(ROOT + "/configurations").json()
-    assert len(rows) == 5 and all(row["published_at"] is None for row in rows)
+    assert {row["code"] for row in rows} == codes
+    assert all(row["published_at"] is None for row in rows)
     config = next(row for row in rows if row["code"] == "TIC_VALIDATION")
     path = ROOT + "/configurations/" + config["id"]
     for _ in range(2):
@@ -118,7 +121,7 @@ def test_seed_and_versions(catalog):
     with db.begin():
         assert set(initialize_ai_configuration(db).values()) == {"preserved"}
     audit = client.get(ROOT + "/audit").json()
-    assert len(audit) == 7
+    assert len(audit) == len(codes) + 2  # New version and publication.
     assert sum(e["action"] == "ai.configuration.published" for e in audit) == 1
     assert "parameters" not in str(audit)
     assert client.get(ROOT + "/configurations/" + str(uuid4())).status_code == 404
@@ -189,7 +192,7 @@ def test_profiles_and_integrity(catalog, tmp_path, monkeypatch):
     report = client.get(ROOT + "/status").json()
     assert report["profiles"][key] == "invalid"
     assert report["templates"]["TIC_EXAMPLE"] == "invalid"
-    assert len(client.get(ROOT + "/audit").json()) == 10
+    assert len(client.get(ROOT + "/audit").json()) == len(AIConfigurationCode) + 5
 
 
 @pytest.fixture

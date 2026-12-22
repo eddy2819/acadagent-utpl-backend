@@ -1,6 +1,7 @@
 """Environment settings for artificial intelligence services."""
 
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import (
     Field,
@@ -10,7 +11,8 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings
-from urllib.parse import urlsplit
+
+from src.schemas.ai_supervision import AISupervisionConfiguration, CorrectionLimit
 
 ModelName = Annotated[
     str,
@@ -305,6 +307,20 @@ class AISettings(BaseSettings):
     )
 
     # ------------------------------------------------------
+    # Academic review and final report
+    # ------------------------------------------------------
+
+    ai_orchestrator_review_provider: Literal["google"] = "google"
+    ai_orchestrator_review_model: ModelName = "gemini-3.8-flash"
+    ai_orchestrator_review_timeout_ms: TimeoutMilliseconds = 120000
+    ai_orchestrator_review_max_output_tokens: OutputTokenLimit = 4096
+
+    ai_orchestrator_final_review_provider: Literal["google"] = "google"
+    ai_orchestrator_final_review_model: ModelName = "gemini-3.8-flash"
+    ai_orchestrator_final_review_timeout_ms: TimeoutMilliseconds = 120000
+    ai_orchestrator_final_review_max_output_tokens: OutputTokenLimit = 8192
+
+    # ------------------------------------------------------
     # Course equivalency
     # ------------------------------------------------------
 
@@ -404,6 +420,33 @@ class AISettings(BaseSettings):
 
     ai_require_human_review: bool = True
 
+    ai_supervision_enabled: bool = True
+    ai_review_enabled: bool = True
+    ai_review_each_agent_output: bool = True
+    ai_final_review_enabled: bool = True
+    ai_max_correction_cycles: CorrectionLimit = 3
+    ai_verify_citations: bool = True
+    ai_check_consistency: bool = True
+    ai_check_completeness: bool = True
+    ai_require_traceable_evidence: bool = True
+    ai_escalate_on_review_failure: bool = True
+    ai_allow_automatic_final_decision: bool = False
+
+    def supervision(self) -> AISupervisionConfiguration:
+        return AISupervisionConfiguration(
+            enabled=self.ai_supervision_enabled,
+            review_enabled=self.ai_review_enabled,
+            review_each_agent_output=self.ai_review_each_agent_output,
+            final_review_enabled=self.ai_final_review_enabled,
+            max_correction_cycles=self.ai_max_correction_cycles,
+            verify_citations=self.ai_verify_citations,
+            check_consistency=self.ai_check_consistency,
+            check_completeness=self.ai_check_completeness,
+            require_traceable_evidence=self.ai_require_traceable_evidence,
+            escalate_on_review_failure=self.ai_escalate_on_review_failure,
+            allow_automatic_final_decision=False,
+        )
+
     # ------------------------------------------------------
     # Observability
     # ------------------------------------------------------
@@ -431,6 +474,12 @@ class AISettings(BaseSettings):
     @model_validator(mode="after")
 
     def validate_ai_configuration(self):
+        supervision = self.supervision()
+        if not self.ai_require_human_review:
+            raise ValueError("La decisión académica final requiere revisión humana.")
+        if supervision.require_traceable_evidence and not self.ai_require_evidence:
+            raise ValueError("La trazabilidad requiere AI_REQUIRE_EVIDENCE=true.")
+
         if self.ai_enabled and not (
             self.ai_cloud_enabled
             or self.ai_local_enabled

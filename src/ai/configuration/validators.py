@@ -3,22 +3,22 @@
 from src.ai.configuration.registry import (
     AIProviderRegistry,
 )
-
 from src.ai.exceptions import (
     AIConfigurationError,
 )
-
 from src.enums import (
     AICapability,
     AIConfigurationCode,
     AIExecutionMode,
     AIModelType,
 )
-
 from src.schemas.ai_runtime import (
     AIRuntimeConfiguration,
 )
 
+STRUCTURED_GENERATION = frozenset(
+    {AICapability.TEXT_GENERATION, AICapability.STRUCTURED_OUTPUT}
+)
 
 REQUIRED_ROLE_CAPABILITIES: dict[
     AIConfigurationCode,
@@ -32,20 +32,10 @@ REQUIRED_ROLE_CAPABILITIES: dict[
         }
     ),
 
-    AIConfigurationCode.HOMOLOGATION: frozenset(
-        {
-            AICapability.TEXT_GENERATION,
-            AICapability.STRUCTURED_OUTPUT,
-        }
-    ),
-
-    AIConfigurationCode.TIC_VALIDATION: frozenset(
-        {
-            AICapability.TEXT_GENERATION,
-            AICapability.STRUCTURED_OUTPUT,
-        }
-    ),
-
+    AIConfigurationCode.ORCHESTRATOR_REVIEW: STRUCTURED_GENERATION,
+    AIConfigurationCode.ORCHESTRATOR_FINAL_REVIEW: STRUCTURED_GENERATION,
+    AIConfigurationCode.HOMOLOGATION: STRUCTURED_GENERATION,
+    AIConfigurationCode.TIC_VALIDATION: STRUCTURED_GENERATION,
     AIConfigurationCode.DOCUMENT_EXTRACTION: frozenset(
         {
             AICapability.TEXT_GENERATION,
