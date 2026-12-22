@@ -6,9 +6,11 @@ from pydantic import (
     Field,
     SecretStr,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 from pydantic_settings import BaseSettings
+from urllib.parse import urlsplit
 
 ModelName = Annotated[
     str,
@@ -50,6 +52,70 @@ OutputTokenLimit = Annotated[
 
 
 class AISettings(BaseSettings):
+    @field_validator("ollama_url")
+    @classmethod
+    def validate_ollama_url(
+        cls,
+        value: str,
+    ) -> str:
+        normalized = value.strip().rstrip("/")
+
+        try:
+            parsed = urlsplit(normalized)
+
+            port = parsed.port
+
+        except ValueError:
+            raise ValueError(
+                "OLLAMA_URL contiene una dirección inválida."
+            ) from None
+
+        if parsed.scheme != "http":
+            raise ValueError(
+                "OLLAMA_URL debe utilizar HTTP "
+                "para la infraestructura local configurada."
+            )
+
+        allowed_hosts = {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+            "ollama",
+        }
+
+        if parsed.hostname not in allowed_hosts:
+            raise ValueError(
+                "OLLAMA_URL debe apuntar a una instancia "
+                "local autorizada."
+            )
+
+        if parsed.username is not None:
+            raise ValueError(
+                "OLLAMA_URL no admite credenciales."
+            )
+
+        if parsed.password is not None:
+            raise ValueError(
+                "OLLAMA_URL no admite contraseñas."
+            )
+
+        if parsed.path not in {"", "/"}:
+            raise ValueError(
+                "OLLAMA_URL debe contener únicamente "
+                "la dirección base del servidor."
+            )
+
+        if parsed.query or parsed.fragment:
+            raise ValueError(
+                "OLLAMA_URL no admite parámetros adicionales."
+            )
+
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError(
+                "El puerto de Ollama es inválido."
+            )
+
+        return normalized
     # ------------------------------------------------------
     # General configuration
     # ------------------------------------------------------
@@ -127,8 +193,8 @@ class AISettings(BaseSettings):
         exclude=True,
     )
 
-    # ------------------------------------------------------
-    # Ollama
+        # ------------------------------------------------------
+    # Ollama - connection
     # ------------------------------------------------------
 
     ollama_url: str
@@ -136,6 +202,81 @@ class AISettings(BaseSettings):
     ollama_chat_model: ModelName
 
     ollama_embedding_model: ModelName
+
+    ollama_connect_timeout_ms: TimeoutMilliseconds = 5000
+
+    ollama_read_timeout_ms: TimeoutMilliseconds = 180000
+
+    ollama_write_timeout_ms: TimeoutMilliseconds = 30000
+
+    ollama_pool_timeout_ms: TimeoutMilliseconds = 15000
+
+    ollama_health_timeout_ms: TimeoutMilliseconds = 5000
+
+    ollama_max_connections: int = Field(
+        default=10,
+        ge=1,
+        le=100,
+    )
+
+    ollama_max_keepalive_connections: int = Field(
+        default=5,
+        ge=0,
+        le=100,
+    )
+
+    ollama_keepalive_expiry_seconds: int = Field(
+        default=30,
+        ge=1,
+        le=3600,
+    )
+
+    # ------------------------------------------------------
+    # Ollama - local generation
+    # ------------------------------------------------------
+
+    ollama_keep_alive: str = Field(
+        default="5m",
+        pattern=r"^(0|[1-9]\d*[smh])$",
+        max_length=10,
+    )
+
+    ollama_num_ctx: int = Field(
+        default=8192,
+        ge=1024,
+        le=262144,
+    )
+
+    ollama_temperature: float = Field(
+        default=0.1,
+        ge=0,
+        le=2,
+        allow_inf_nan=False,
+    )
+
+    ollama_think: bool = False
+
+    ollama_max_concurrent_requests: int = Field(
+        default=1,
+        ge=1,
+        le=16,
+    )
+
+    ollama_max_input_tokens: int = Field(
+        default=6000,
+        ge=256,
+        le=262144,
+    )
+
+    # ------------------------------------------------------
+    # Ollama - model verification
+    # ------------------------------------------------------
+
+    ollama_verify_models: bool = True
+
+    ollama_require_chat_model: bool = True
+
+    ollama_require_embedding_model: bool = True
 
     # ------------------------------------------------------
     # Vector database
@@ -384,3 +525,39 @@ class AISettings(BaseSettings):
             self.ai_enabled
             and self.ai_local_enabled
         )
+
+    @property
+    def ollama_configured(self) -> bool:
+        return bool(
+            self.ollama_url
+            and self.ollama_chat_model
+            and self.ollama_embedding_model
+        )
+
+    @property
+    def ollama_enabled(self) -> bool:
+        return (
+            self.local_available
+            and self.ollama_configured
+        )
+
+    @property
+    def ollama_required_models(
+        self,
+    ) -> tuple[str, ...]:
+        models: list[str] = []
+
+        if self.ollama_require_chat_model:
+            models.append(
+                self.ollama_chat_model
+            )
+
+        if self.ollama_require_embedding_model:
+            models.append(
+                self.ollama_embedding_model
+            )
+
+        return tuple(
+            dict.fromkeys(models)
+        )
+

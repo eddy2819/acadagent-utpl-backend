@@ -23,7 +23,54 @@ services:
       MINIO_SECURE: ${MINIO_SECURE:?Define MINIO_SECURE en .env}
       MINIO_BUCKET: ${MINIO_BUCKET:?Define MINIO_BUCKET en .env}
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:?Define OLLAMA_CHAT_MODEL en .env}
-      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:?Define OLLAMA_EMBEDDING_MODEL en .env} # ====================================================
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:?Define OLLAMA_EMBEDDING_MODEL en .env}
+      # ====================================================
+      # ====================================================
+      # Ollama HTTP client
+      # ====================================================
+
+      OLLAMA_CONNECT_TIMEOUT_MS: ${OLLAMA_CONNECT_TIMEOUT_MS:-5000}
+
+      OLLAMA_READ_TIMEOUT_MS: ${OLLAMA_READ_TIMEOUT_MS:-180000}
+
+      OLLAMA_WRITE_TIMEOUT_MS: ${OLLAMA_WRITE_TIMEOUT_MS:-30000}
+
+      OLLAMA_POOL_TIMEOUT_MS: ${OLLAMA_POOL_TIMEOUT_MS:-15000}
+
+      OLLAMA_HEALTH_TIMEOUT_MS: ${OLLAMA_HEALTH_TIMEOUT_MS:-5000}
+
+      OLLAMA_MAX_CONNECTIONS: ${OLLAMA_MAX_CONNECTIONS:-10}
+
+      OLLAMA_MAX_KEEPALIVE_CONNECTIONS: ${OLLAMA_MAX_KEEPALIVE_CONNECTIONS:-5}
+
+      OLLAMA_KEEPALIVE_EXPIRY_SECONDS: ${OLLAMA_KEEPALIVE_EXPIRY_SECONDS:-30}
+
+      # ====================================================
+      # Ollama local generation
+      # ====================================================
+
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+
+      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.1}
+
+      OLLAMA_THINK: ${OLLAMA_THINK:-false}
+
+      OLLAMA_MAX_CONCURRENT_REQUESTS: ${OLLAMA_MAX_CONCURRENT_REQUESTS:-1}
+
+      OLLAMA_MAX_INPUT_TOKENS: ${OLLAMA_MAX_INPUT_TOKENS:-6000}
+
+      # ====================================================
+      # Ollama model verification
+      # ====================================================
+
+      OLLAMA_VERIFY_MODELS: ${OLLAMA_VERIFY_MODELS:-true}
+
+      OLLAMA_REQUIRE_CHAT_MODEL: ${OLLAMA_REQUIRE_CHAT_MODEL:-true}
+
+      OLLAMA_REQUIRE_EMBEDDING_MODEL: ${OLLAMA_REQUIRE_EMBEDDING_MODEL:-true}
+
       # Artificial intelligence
       # ====================================================
 
@@ -214,14 +261,46 @@ services:
         bind:
           create_host_path: false
 
+  # ====================================================
+  # OLLAMA - LOCAL ARTIFICIAL INTELLIGENCE
+  # ====================================================
+
   ollama:
-    image: ollama/ollama
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:?Define OLLAMA_IMAGE_TAG en .env}
+
+    restart: unless-stopped
+
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+
+      OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-16}
+
+      OLLAMA_NO_CLOUD: ${OLLAMA_NO_CLOUD:-1}
 
     ports:
-      - "127.0.0.1:11434:11434"
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
 
     volumes:
       - ollama_models:/root/.ollama
+
+    healthcheck:
+      test:
+        - CMD
+        - ollama
+        - list
+
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+    stop_grace_period: 30s
 
 volumes:
   pg_data:

@@ -168,3 +168,50 @@ class AITraceabilityError(AIError):
     """AI execution traceability failure."""
 
     code = "ai_traceability_error"
+
+
+# ----------------------------------------------------------
+# Ollama
+# ----------------------------------------------------------
+
+
+class OllamaConnectionError(AIProviderConnectionError):
+    """The local Ollama server cannot be reached."""
+
+    code = "ollama_connection_error"
+
+
+class OllamaTimeoutError(AIProviderTimeoutError):
+    """The local Ollama request exceeded its time limit."""
+
+    code = "ollama_timeout"
+
+
+class OllamaUnavailableError(AIProviderUnavailableError):
+    """The local Ollama server is unavailable."""
+
+    code = "ollama_unavailable"
+
+
+class OllamaInvalidResponseError(AIProviderResponseError):
+    """The local Ollama server returned an invalid response."""
+
+    code = "ollama_invalid_response"
+
+
+class OllamaModelNotInstalledError(AIProviderModelError):
+    """A required local model is missing."""
+
+    code = "ollama_model_not_installed"
+
+
+class OllamaInvalidRequestError(AIProviderInvalidRequestError):
+    """The local Ollama server rejected a request."""
+
+    code = "ollama_invalid_request"
+
+
+class OllamaQueueFullError(AIProviderRateLimitError):
+    """The local Ollama request queue is full."""
+
+    code = "ollama_queue_full"
