@@ -109,7 +109,7 @@ def _cycle(
             raise AIPolicyViolationError("No existe una corrección solicitada.")
         return 0
 
-    params = latest.parameters
+    params = latest.parameters or {}
     outcome = params.get("review_outcome", {})
     if (
         outcome.get("status")
