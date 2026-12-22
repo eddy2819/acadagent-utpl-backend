@@ -22,6 +22,34 @@ from src.ai.execution.concurrency import (
 from src.ai.providers.factory import (
     GenerativeProviderFactory,
 )
+from functools import lru_cache
+
+from sqlalchemy.orm import (
+    Session,
+    sessionmaker,
+)
+
+from src.ai.privacy.approval import (
+    ApprovedContentRegistry,
+    ContentApproval,
+)
+from src.ai.privacy.sanitizer import (
+    AcademicPrivacyFilter,
+)
+from src.db.session import get_engine
+from src.services.ai.execution_service import (
+    AIExecutionService,
+)
+from src.services.ai.generation_service import (
+    AIGenerationService,
+)
+from src.services.ai.model_call_service import (
+    AIModelCallService,
+)
+from src.services.ai.output_validation_service import (
+    AIOutputValidationService,
+)
+
 
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
@@ -100,4 +128,96 @@ AIProviders = Annotated[
 AIConcurrency = Annotated[
     AIConcurrencyController,
     Depends(get_ai_concurrency),
+]
+
+@lru_cache
+def get_ai_session_factory() -> sessionmaker[Session]:
+    return sessionmaker(
+        bind=get_engine(),
+        class_=Session,
+        expire_on_commit=False,
+        autoflush=False,
+    )
+
+
+def get_ai_content_approval() -> ContentApproval:
+    return ApprovedContentRegistry()
+
+
+AIContentApproval = Annotated[
+    ContentApproval,
+    Depends(get_ai_content_approval),
+]
+
+
+def get_ai_privacy_filter(
+    approval: AIContentApproval,
+) -> AcademicPrivacyFilter:
+    return AcademicPrivacyFilter(
+        approval=approval
+    )
+
+
+AIPrivacy = Annotated[
+    AcademicPrivacyFilter,
+    Depends(get_ai_privacy_filter),
+]
+
+
+def get_ai_execution_service(
+    privacy_filter: AIPrivacy,
+) -> AIExecutionService:
+    return AIExecutionService(
+        sessions=get_ai_session_factory(),
+        privacy_filter=privacy_filter,
+    )
+
+
+AIExecutions = Annotated[
+    AIExecutionService,
+    Depends(get_ai_execution_service),
+]
+
+
+def get_ai_model_call_service() -> AIModelCallService:
+    return AIModelCallService(
+        sessions=get_ai_session_factory()
+    )
+
+
+AIModelCalls = Annotated[
+    AIModelCallService,
+    Depends(get_ai_model_call_service),
+]
+
+
+def get_ai_output_validation_service() -> (
+    AIOutputValidationService
+):
+    return AIOutputValidationService()
+
+
+AIOutputValidations = Annotated[
+    AIOutputValidationService,
+    Depends(get_ai_output_validation_service),
+]
+
+
+def get_ai_generation_service(
+    providers: AIProviders,
+    executions: AIExecutions,
+    calls: AIModelCalls,
+    validations: AIOutputValidations,
+) -> AIGenerationService:
+    return AIGenerationService(
+        providers=providers,
+        executions=executions,
+        calls=calls,
+        validations=validations,
+    )
+
+
+AIGeneration = Annotated[
+    AIGenerationService,
+    Depends(get_ai_generation_service),
 ]

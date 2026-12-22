@@ -178,10 +178,10 @@ class AIPolicyService:
 
         return policy
 
-    def current(
+    def latest_approved(
         self,
         process_type: AIProcessType,
-    ) -> AIPolicy:
+    ) -> AIPolicy | None:
         now = utc_now()
 
         code = POLICY_CODES[
@@ -201,7 +201,15 @@ class AIPolicyService:
             .limit(1)
         )
 
-        policy = self.db.scalar(statement)
+        return self.db.scalar(statement)
+
+    def current(
+        self,
+        process_type: AIProcessType,
+    ) -> AIPolicy:
+        policy = self.latest_approved(
+            process_type
+        )
 
         if policy is None:
             raise AIPolicyViolationError(
@@ -210,7 +218,7 @@ class AIPolicyService:
 
         if (
             policy.valid_until is not None
-            and policy.valid_until <= now
+            and policy.valid_until <= utc_now()
         ):
             raise AIPolicyViolationError(
                 "La última política institucional ha expirado."

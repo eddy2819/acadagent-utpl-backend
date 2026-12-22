@@ -103,3 +103,75 @@ RESTRICTED_FIELDS = frozenset(
         "encryption_key",
     }
 )
+
+
+PRIVACY_FILTER_VERSION = "1.0.0"
+
+
+INTERNAL_IDENTIFIER_FIELDS = frozenset(
+    {
+        "id",
+        "uuid",
+        "student_id",
+        "user_id",
+        "execution_id",
+        "proposal_id",
+        "document_id",
+        "course_id",
+        "review_id",
+        "academic_source_id",
+        "study_plan_id",
+        "fragment_id",
+        "content_sha256",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at",
+    }
+)
+
+
+PERSONAL_DATA_FIELDS = frozenset(
+    {
+        "student_name",
+        "student_email",
+        "student_phone",
+        "student_code",
+        "student_address",
+        "student_identification",
+        "author_name",
+        "author_email",
+        "author_phone",
+        "tutor_name",
+        "director_name",
+        "reviewer_name",
+        "nombres",
+        "apellidos",
+        "nombre_completo",
+        "nombre_estudiante",
+        "correo",
+        "correo_electronico",
+        "telefono",
+        "celular",
+        "direccion",
+        "cedula",
+        "identificacion",
+        "pasaporte",
+        "fecha_nacimiento",
+        "matricula",
+    }
+)
+
+
+REMOVABLE_FIELDS = (
+    RESTRICTED_FIELDS
+    | INTERNAL_IDENTIFIER_FIELDS
+    | PERSONAL_DATA_FIELDS
+)
+
+
+MAX_PRIVACY_DEPTH = 15
+
+MAX_PRIVACY_ITEMS = 20_000
+
+MAX_PRIVACY_TEXT_LENGTH = 500_000

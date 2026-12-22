@@ -135,3 +135,36 @@ class AIConcurrencyTimeoutError(AIProviderError):
 
 class AIExecutionDeadlineError(AIProviderTimeoutError):
     code = "ai_execution_deadline"
+
+class AIExecutionError(AIError):
+    """Invalid academic AI execution."""
+
+    code = "ai_execution_error"
+
+
+class AIExecutionStepNotFoundError(AIExecutionError):
+    code = "ai_execution_step_not_found"
+
+
+class AIExecutionStepStateError(AIExecutionError):
+    code = "ai_execution_step_invalid_state"
+
+
+class AIOutputValidationError(AIError):
+    """Generated output failed validation."""
+
+    code = "ai_output_validation_failed"
+
+
+class AIOutputBlockedError(AIOutputValidationError):
+    code = "ai_output_blocked"
+
+
+class AIOutputIncompleteError(AIOutputValidationError):
+    code = "ai_output_incomplete"
+
+
+class AITraceabilityError(AIError):
+    """AI execution traceability failure."""
+
+    code = "ai_traceability_error"
