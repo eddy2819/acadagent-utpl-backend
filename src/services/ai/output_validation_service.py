@@ -59,6 +59,8 @@ class AIOutputValidationService:
             if len(payload) != 1 or not set(payload).issubset(spec.fields):
                 raise AIOutputValidationError("Entrada documental incompatible.")
             fragment = PageFragment.model_validate(next(iter(payload.values())))
+            if response.content is None:
+                raise AIOutputValidationError("La respuesta estructurada no contiene datos.")
             verified_facts(fragment, response.content, general=node == AINode.EXTRACT_DOCUMENT)
 
     @staticmethod
