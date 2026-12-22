@@ -11,6 +11,7 @@ from pydantic import (
     NonNegativeInt,
     PositiveInt,
     model_validator,
+    NonNegativeInt
 )
 
 from src.enums import AIProvider, AIRoutingDecision
@@ -37,6 +38,11 @@ class GenerationRequest(GenerationContract):
     max_output_tokens: PositiveInt
     temperature: float | None = Field(default=None, ge=0, le=2)
     timeout_ms: int = Field(ge=1000, le=600000)
+    max_retries: int = Field(
+        default=0,
+        ge=0,
+        le=10,
+    )
 
     @classmethod
     def from_prepared(
@@ -75,6 +81,8 @@ class GenerationRequest(GenerationContract):
             ),
             temperature=params.temperature,
             timeout_ms=config.timeout_ms,
+            max_retries=config.max_retries,
+
         )
 
 
@@ -97,6 +105,11 @@ class GenerationResponse(GenerationContract):
     content: dict[str, JsonValue] | None = Field(default=None, repr=False)
     usage: GenerationUsage = Field(default_factory=GenerationUsage)
     latency_ms: NonNegativeInt
+    attempts: PositiveInt = 1
+
+    queue_wait_ms: NonNegativeInt = 0
+
+    retry_wait_ms: NonNegativeInt = 0
 
     @model_validator(mode="after")
     def require_result(self) -> Self:

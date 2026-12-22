@@ -56,14 +56,26 @@ class AIPolicyViolationError(AIError):
 
 
 class AIProviderError(AIError):
-    """Provider failure with a safe message and optional HTTP status."""
+    """Normalized provider error without sensitive payloads."""
 
     code = "ai_provider_error"
 
-    def __init__(self, message: str, *, status_code: int | None = None):
+    retryable = False
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        retry_after_seconds: float | None = None,
+    ):
         super().__init__(message)
+
         self.status_code = status_code
 
+        self.retry_after_seconds = retry_after_seconds
+
+        self.attempts = 1
 
 class AIClientInitializationError(AIProviderError):
     code = "ai_client_initialization_error"
@@ -84,6 +96,42 @@ class AIProviderAuthenticationError(AIProviderError):
 class AIProviderRateLimitError(AIProviderError):
     code = "ai_provider_rate_limit"
 
+    retryable = True
 
 class AIProviderResponseError(AIProviderError):
     code = "ai_provider_response_error"
+
+class AIProviderUnavailableError(AIProviderError):
+    code = "ai_provider_unavailable"
+
+    retryable = True
+
+
+class AIProviderConnectionError(AIProviderError):
+    code = "ai_provider_connection"
+
+    retryable = False
+
+
+class AIProviderInvalidRequestError(AIProviderError):
+    code = "ai_provider_invalid_request"
+
+
+class AIProviderModelError(AIProviderError):
+    code = "ai_provider_model_not_found"
+
+
+class AIProviderQuotaError(AIProviderError):
+    code = "ai_provider_quota_exceeded"
+
+
+class AIProviderSafetyError(AIProviderError):
+    code = "ai_provider_safety_block"
+
+
+class AIConcurrencyTimeoutError(AIProviderError):
+    code = "ai_concurrency_timeout"
+
+
+class AIExecutionDeadlineError(AIProviderTimeoutError):
+    code = "ai_execution_deadline"

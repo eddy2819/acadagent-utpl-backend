@@ -97,7 +97,10 @@ def validate_payload_schema(
 ) -> None:
     validate_json_schema(schema)
 
-    validator = Draft202012Validator(schema)
+    validator = Draft202012Validator(
+        schema,
+        format_checker=Draft202012Validator.FORMAT_CHECKER,
+    )
 
     error = next(
         validator.iter_errors(payload),

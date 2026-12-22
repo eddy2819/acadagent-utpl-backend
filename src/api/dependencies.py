@@ -14,6 +14,14 @@ from src.enums import UserRole
 from src.models.user import User
 from src.services.auth.security import read_access_token
 from src.services.auth.service import user_has_role
+from fastapi import Request
+
+from src.ai.execution.concurrency import (
+    AIConcurrencyController,
+)
+from src.ai.providers.factory import (
+    GenerativeProviderFactory,
+)
 
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
@@ -63,4 +71,33 @@ def require_catalog_editor(
 CatalogEditor = Annotated[
     User,
     Depends(require_catalog_editor),
+]
+
+
+# ==========================================================
+# Artificial intelligence dependencies
+# ==========================================================
+
+
+def get_ai_providers(
+    request: Request,
+) -> GenerativeProviderFactory:
+    return request.app.state.ai_providers
+
+
+def get_ai_concurrency(
+    request: Request,
+) -> AIConcurrencyController:
+    return request.app.state.ai_concurrency
+
+
+AIProviders = Annotated[
+    GenerativeProviderFactory,
+    Depends(get_ai_providers),
+]
+
+
+AIConcurrency = Annotated[
+    AIConcurrencyController,
+    Depends(get_ai_concurrency),
 ]

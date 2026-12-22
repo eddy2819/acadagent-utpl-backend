@@ -74,6 +74,45 @@ class AISettings(BaseSettings):
         le=100,
     )
 
+        # ------------------------------------------------------
+    # Execution deadlines
+    # ------------------------------------------------------
+
+    ai_queue_timeout_ms: int = Field(
+        default=15000,
+        ge=1000,
+        le=300000,
+    )
+
+    ai_execution_timeout_ms: int = Field(
+        default=300000,
+        ge=1000,
+        le=1800000,
+    )
+
+    # ------------------------------------------------------
+    # Retry configuration
+    # ------------------------------------------------------
+
+    ai_retry_initial_delay_ms: int = Field(
+        default=1000,
+        ge=100,
+        le=60000,
+    )
+
+    ai_retry_max_delay_ms: int = Field(
+        default=15000,
+        ge=100,
+        le=300000,
+    )
+
+    ai_retry_multiplier: float = Field(
+        default=2.0,
+        ge=1.0,
+        le=10.0,
+        allow_inf_nan=False,
+    )
+
     ai_workflow_version: VersionName = "1.0.0"
 
     # ------------------------------------------------------
@@ -288,6 +327,24 @@ class AISettings(BaseSettings):
             raise ValueError(
                 "El modelo generativo y el modelo de "
                 "embeddings deben ser diferentes."
+            )
+
+        if (
+            self.ai_retry_initial_delay_ms
+            > self.ai_retry_max_delay_ms
+        ):
+            raise ValueError(
+                "AI_RETRY_INITIAL_DELAY_MS no puede superar "
+                "AI_RETRY_MAX_DELAY_MS."
+            )
+
+        if (
+            self.ai_queue_timeout_ms
+            > self.ai_execution_timeout_ms
+        ):
+            raise ValueError(
+                "AI_QUEUE_TIMEOUT_MS no puede superar "
+                "AI_EXECUTION_TIMEOUT_MS."
             )
 
         return self
